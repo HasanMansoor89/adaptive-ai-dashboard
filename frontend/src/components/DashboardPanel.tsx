@@ -1,5 +1,17 @@
 "use client";
 
+import {
+  Check,
+  Hash,
+  Layers,
+  Pencil,
+  Presentation,
+  RefreshCw,
+  Sigma,
+  SlidersHorizontal,
+  TrendingUp,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { ChartCard } from "@/components/ChartCard";
 import { api, formatUtcToLocal } from "@/lib/api";
@@ -26,6 +38,13 @@ const DOMAIN_LABELS: Record<DomainName, string> = {
   generic: "Generic",
 };
 
+function KpiIcon({ aggregation }: { aggregation: string }) {
+  if (aggregation === "count") return <Hash className="h-4 w-4 text-[#315EFB]" />;
+  if (aggregation === "distinct_count") return <Layers className="h-4 w-4 text-[#2878A8]" />;
+  if (aggregation === "avg") return <TrendingUp className="h-4 w-4 text-[#16845B]" />;
+  return <Sigma className="h-4 w-4 text-[#315EFB]" />;
+}
+
 export function DashboardPanel({
   projectId,
   datasets,
@@ -38,14 +57,16 @@ export function DashboardPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedKpiId, setExpandedKpiId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
 
   if (datasets.length === 0) {
     return (
-      <section className="rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-8 text-center space-y-2">
+      <section className="surface-card p-8 text-center space-y-2">
         <h2 className="text-base font-semibold text-[#17202A]">No data to visualize yet</h2>
         <p className="text-sm text-[#667085]">
-          Upload a .csv or .xlsx spreadsheet first, confirm mappings in Extraction Review, and then
-          generate your dashboard.
+          Upload a spreadsheet, PDF, or table image first, confirm mappings in Extraction Review,
+          and then generate your dashboard.
         </p>
       </section>
     );
@@ -76,6 +97,24 @@ export function DashboardPanel({
       onDashboardChanged(updated);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to filter dashboard.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveTitle() {
+    if (!dashboard || !titleDraft.trim()) {
+      setEditingTitle(false);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await api.patchDashboard(dashboard.id, { title: titleDraft.trim() });
+      onDashboardChanged(updated);
+      setEditingTitle(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to rename dashboard.");
     } finally {
       setBusy(false);
     }
@@ -115,7 +154,7 @@ export function DashboardPanel({
 
   if (!dashboard) {
     return (
-      <section className="rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-6 md:p-8 space-y-4">
+      <section className="surface-card p-6 md:p-8 space-y-4">
         <div className="space-y-1">
           <h2 className="text-lg font-semibold text-[#17202A]">Generate adaptive dashboard</h2>
           <p className="text-sm text-[#667085]">
@@ -181,13 +220,64 @@ export function DashboardPanel({
 
   const dateFacet = dashboard.facets.find((f) => f.data_type === "date");
   const categoryFacets = dashboard.facets.filter((f) => f.data_type !== "date").slice(0, 3);
+  const activeFilterEntries = Object.entries(dashboard.applied_filters.dimension_filters).filter(
+    ([, val]) => val !== ""
+  );
 
   return (
     <div className="space-y-5">
-      <div className="rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="surface-card p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold text-[#17202A]">{dashboard.title}</h2>
+            {editingTitle ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleSaveTitle();
+                }}
+                className="flex items-center gap-1.5"
+              >
+                <input
+                  type="text"
+                  value={titleDraft}
+                  onChange={(e) => setTitleDraft(e.target.value)}
+                  className="rounded-[6px] border border-[#315EFB] px-2.5 py-1 text-sm font-semibold"
+                  autoFocus
+                />
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] bg-[#315EFB] text-white"
+                  aria-label="Save dashboard title"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingTitle(false)}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] border border-[#E4E7EC] text-[#667085]"
+                  aria-label="Cancel title edit"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </form>
+            ) : (
+              <>
+                <h2 className="text-lg font-semibold text-[#17202A]">{dashboard.title}</h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTitleDraft(dashboard.title);
+                    setEditingTitle(true);
+                  }}
+                  aria-label="Rename dashboard"
+                  className="text-[#667085] hover:text-[#17202A] p-1 rounded"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              </>
+            )}
+
             <span className="rounded-full bg-[#315EFB]/10 text-[#315EFB] px-2.5 py-0.5 text-xs font-medium">
               {DOMAIN_LABELS[dashboard.domain as DomainName] ?? dashboard.domain} (
               {Math.round(dashboard.domain_confidence * 100)}%)
@@ -216,16 +306,18 @@ export function DashboardPanel({
             type="button"
             disabled={busy}
             onClick={() => void handleGenerate()}
-            className="rounded-[8px] border border-[#E4E7EC] px-3 py-1.5 text-xs font-medium text-[#17202A] hover:bg-[#F7F8FA]"
+            className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E4E7EC] px-3 py-1.5 text-xs font-medium text-[#17202A] hover:bg-[#F7F8FA]"
           >
-            Regenerate
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Regenerate</span>
           </button>
           <button
             type="button"
             onClick={onOpenPresentation}
-            className="rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-3 py-1.5 text-xs font-medium text-white"
+            className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-3.5 py-1.5 text-xs font-medium text-white"
           >
-            Presentation mode
+            <Presentation className="h-3.5 w-3.5" />
+            <span>Presentation mode</span>
           </button>
         </div>
       </div>
@@ -251,131 +343,173 @@ export function DashboardPanel({
       )}
 
       {(categoryFacets.length > 0 || dateFacet) && (
-        <div className="rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-4 flex flex-wrap items-end gap-4">
-          {categoryFacets.map((facet) => (
-            <div key={facet.field}>
-              <label
-                htmlFor={`filter-${facet.field}`}
-                className="block text-[11px] font-medium text-[#667085] mb-1"
-              >
-                {facet.field}
-              </label>
-              <select
-                id={`filter-${facet.field}`}
-                disabled={busy}
-                value={dashboard.applied_filters.dimension_filters[facet.field] ?? ""}
-                onChange={(e) => {
-                  const nextDim = {
-                    ...dashboard.applied_filters.dimension_filters,
-                    [facet.field]: e.target.value,
-                  };
-                  void handleFilterChange({
-                    ...dashboard.applied_filters,
-                    dimension_filters: nextDim,
-                  });
-                }}
-                className="rounded-[8px] border border-[#E4E7EC] px-2.5 py-1.5 text-xs bg-white"
-              >
-                <option value="">All</option>
-                {facet.values.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
+        <div className="surface-card p-4 space-y-3">
+          <div className="flex flex-wrap items-end gap-4">
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#667085] pb-1.5">
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Filters</span>
             </div>
-          ))}
 
-          {dateFacet && (
-            <>
-              <div>
+            {categoryFacets.map((facet) => (
+              <div key={facet.field}>
                 <label
-                  htmlFor="filter-date-from"
+                  htmlFor={`filter-${facet.field}`}
                   className="block text-[11px] font-medium text-[#667085] mb-1"
                 >
-                  From ({dateFacet.field})
+                  {facet.field}
                 </label>
-                <input
-                  id="filter-date-from"
-                  type="date"
+                <select
+                  id={`filter-${facet.field}`}
                   disabled={busy}
-                  value={dashboard.applied_filters.date_from ?? ""}
-                  onChange={(e) =>
+                  value={dashboard.applied_filters.dimension_filters[facet.field] ?? ""}
+                  onChange={(e) => {
+                    const nextDim = {
+                      ...dashboard.applied_filters.dimension_filters,
+                      [facet.field]: e.target.value,
+                    };
                     void handleFilterChange({
                       ...dashboard.applied_filters,
-                      date_field: dateFacet.field,
-                      date_from: e.target.value || null,
-                    })
-                  }
+                      dimension_filters: nextDim,
+                    });
+                  }}
                   className="rounded-[8px] border border-[#E4E7EC] px-2.5 py-1.5 text-xs bg-white"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="filter-date-to"
-                  className="block text-[11px] font-medium text-[#667085] mb-1"
                 >
-                  To ({dateFacet.field})
-                </label>
-                <input
-                  id="filter-date-to"
-                  type="date"
-                  disabled={busy}
-                  value={dashboard.applied_filters.date_to ?? ""}
-                  onChange={(e) =>
+                  <option value="">All</option>
+                  {facet.values.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+
+            {dateFacet && (
+              <>
+                <div>
+                  <label
+                    htmlFor="filter-date-from"
+                    className="block text-[11px] font-medium text-[#667085] mb-1"
+                  >
+                    From ({dateFacet.field})
+                  </label>
+                  <input
+                    id="filter-date-from"
+                    type="date"
+                    disabled={busy}
+                    value={dashboard.applied_filters.date_from ?? ""}
+                    onChange={(e) =>
+                      void handleFilterChange({
+                        ...dashboard.applied_filters,
+                        date_field: dateFacet.field,
+                        date_from: e.target.value || null,
+                      })
+                    }
+                    className="rounded-[8px] border border-[#E4E7EC] px-2.5 py-1.5 text-xs bg-white"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="filter-date-to"
+                    className="block text-[11px] font-medium text-[#667085] mb-1"
+                  >
+                    To ({dateFacet.field})
+                  </label>
+                  <input
+                    id="filter-date-to"
+                    type="date"
+                    disabled={busy}
+                    value={dashboard.applied_filters.date_to ?? ""}
+                    onChange={(e) =>
+                      void handleFilterChange({
+                        ...dashboard.applied_filters,
+                        date_field: dateFacet.field,
+                        date_to: e.target.value || null,
+                      })
+                    }
+                    className="rounded-[8px] border border-[#E4E7EC] px-2.5 py-1.5 text-xs bg-white"
+                  />
+                </div>
+              </>
+            )}
+
+            {(activeFilterEntries.length > 0 ||
+              dashboard.applied_filters.date_from ||
+              dashboard.applied_filters.date_to) && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void handleFilterChange({
+                    dimension_filters: {},
+                    date_field: null,
+                    date_from: null,
+                    date_to: null,
+                  })
+                }
+                className="rounded-[8px] border border-[#E4E7EC] px-3 py-1.5 text-xs font-medium text-[#667085] hover:text-[#17202A]"
+              >
+                Clear all
+              </button>
+            )}
+          </div>
+
+          {activeFilterEntries.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              {activeFilterEntries.map(([field, val]) => (
+                <button
+                  key={field}
+                  type="button"
+                  onClick={() => {
+                    const nextDim = { ...dashboard.applied_filters.dimension_filters };
+                    delete nextDim[field];
                     void handleFilterChange({
                       ...dashboard.applied_filters,
-                      date_field: dateFacet.field,
-                      date_to: e.target.value || null,
-                    })
-                  }
-                  className="rounded-[8px] border border-[#E4E7EC] px-2.5 py-1.5 text-xs bg-white"
-                />
-              </div>
-            </>
+                      dimension_filters: nextDim,
+                    });
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#315EFB]/10 text-[#315EFB] px-2.5 py-0.5 text-[11px] font-medium"
+                >
+                  <span>
+                    {field}: {val}
+                  </span>
+                  <X className="h-3 w-3" />
+                </button>
+              ))}
+            </div>
           )}
-
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              void handleFilterChange({
-                dimension_filters: {},
-                date_field: null,
-                date_from: null,
-                date_to: null,
-              })
-            }
-            className="rounded-[8px] border border-[#E4E7EC] px-3 py-1.5 text-xs font-medium text-[#667085] hover:text-[#17202A]"
-          >
-            Reset filters
-          </button>
         </div>
       )}
 
       <section aria-label="Key metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {dashboard.kpis.map((kpi) => (
-          <div
-            key={kpi.id}
-            className="rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-4 space-y-2"
-          >
-            <p className="text-xs font-medium text-[#667085]">{kpi.name}</p>
+          <div key={kpi.id} className="surface-card p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-[#667085] truncate">{kpi.name}</p>
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] bg-[#F7F8FA] border border-[#E4E7EC]">
+                <KpiIcon aggregation={kpi.aggregation} />
+              </span>
+            </div>
+
             <p className="text-2xl font-semibold text-[#17202A] tabular-nums">
               {kpi.formatted_value}
             </p>
-            <button
-              type="button"
-              onClick={() => setExpandedKpiId(expandedKpiId === kpi.id ? null : kpi.id)}
-              className="text-[11px] font-medium text-[#315EFB] hover:underline"
-            >
-              {expandedKpiId === kpi.id ? "Hide formula" : "Formula & source"}
-            </button>
+
+            <div className="flex items-center justify-between text-[11px]">
+              <button
+                type="button"
+                onClick={() => setExpandedKpiId(expandedKpiId === kpi.id ? null : kpi.id)}
+                className="font-medium text-[#315EFB] hover:underline"
+              >
+                {expandedKpiId === kpi.id ? "Hide formula" : "Formula & source"}
+              </button>
+              <span className="text-[#667085] tabular-nums">{kpi.row_count_used} rows</span>
+            </div>
+
             {expandedKpiId === kpi.id && (
-              <div className="pt-1 text-[11px] text-[#667085] border-t border-[#E4E7EC] space-y-0.5">
+              <div className="pt-2 text-[11px] text-[#667085] border-t border-[#E4E7EC] space-y-0.5">
                 <p>{kpi.definition}</p>
-                <p>
-                  Fields: {kpi.source_fields.join(", ")} ({kpi.row_count_used} rows)
-                </p>
+                <p>Fields: {kpi.source_fields.join(", ")}</p>
               </div>
             )}
           </div>
@@ -393,7 +527,7 @@ export function DashboardPanel({
         ))}
       </section>
 
-      <section className="rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-4 space-y-1">
+      <section className="surface-card p-4 space-y-1">
         <h3 className="text-sm font-semibold text-[#17202A]">Key observations (source-grounded)</h3>
         <p className="text-sm text-[#667085]">{dashboard.summary_text}</p>
       </section>

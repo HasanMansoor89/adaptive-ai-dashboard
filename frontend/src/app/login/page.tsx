@@ -1,5 +1,6 @@
 "use client";
 
+import { BarChart2, Lock, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, api } from "@/lib/api";
@@ -66,22 +67,23 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#F7F8FA] p-4">
-      <div className="w-full max-w-md rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-6 md:p-8 space-y-6">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#17202A]">
+      <div className="w-full max-w-md surface-card p-6 md:p-8 space-y-6">
+        <div className="space-y-2">
+          <div className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#17202A]">
             <span
               aria-hidden="true"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] bg-[#315EFB] text-white text-xs font-bold"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#315EFB] text-white"
             >
-              AD
+              <BarChart2 className="h-4 w-4" />
             </span>
             <span>Adaptive AI Dashboard</span>
           </div>
-          <h1 className="text-2xl font-semibold text-[#17202A]">
+          <h1 className="text-2xl font-semibold text-[#17202A] tracking-tight">
             {mode === "login" ? "Sign in to your workspace" : "Create your workspace account"}
           </h1>
           <p className="text-sm text-[#667085]">
-            Uploaded spreadsheets and generated project files are private to your account.
+            Turn operational spreadsheets, PDFs, and table images into verified dashboards and
+            reports.
           </p>
         </div>
 
@@ -92,7 +94,7 @@ export default function LoginPage() {
               setMode("login");
               setError(null);
             }}
-            className={`py-1.5 text-sm font-medium rounded-[6px] ${
+            className={`py-1.5 text-sm font-medium rounded-[6px] transition-colors ${
               mode === "login" ? "bg-[#FFFFFF] text-[#17202A] shadow-xs" : "text-[#667085]"
             }`}
           >
@@ -104,7 +106,7 @@ export default function LoginPage() {
               setMode("register");
               setError(null);
             }}
-            className={`py-1.5 text-sm font-medium rounded-[6px] ${
+            className={`py-1.5 text-sm font-medium rounded-[6px] transition-colors ${
               mode === "register" ? "bg-[#FFFFFF] text-[#17202A] shadow-xs" : "text-[#667085]"
             }`}
           >
@@ -176,7 +178,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+            className="w-full rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 transition-colors"
           >
             {submitting
               ? mode === "login"
@@ -187,6 +189,17 @@ export default function LoginPage() {
                 : "Create account"}
           </button>
         </form>
+
+        <div className="pt-3 border-t border-[#E4E7EC] flex flex-col gap-1.5 text-xs text-[#667085]">
+          <p className="inline-flex items-center gap-1.5">
+            <Lock className="h-3.5 w-3.5 text-[#16845B]" />
+            <span>Uploaded files are stored privately to your workspace.</span>
+          </p>
+          <p className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#315EFB]" />
+            <span>Every calculation is deterministic and traceable to source rows.</span>
+          </p>
+        </div>
       </div>
     </div>
   );

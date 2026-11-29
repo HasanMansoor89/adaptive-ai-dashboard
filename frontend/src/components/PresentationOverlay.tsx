@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft, ChevronRight, StickyNote, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ChartCard } from "@/components/ChartCard";
 import { formatUtcToLocal } from "@/lib/api";
@@ -108,16 +109,18 @@ export function PresentationOverlay({
           <button
             type="button"
             onClick={() => setShowNotes((n) => !n)}
-            className="rounded-[8px] border border-white/25 px-3 py-1.5 text-xs font-medium hover:bg-white/10"
+            className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/25 px-3 py-1.5 text-xs font-medium hover:bg-white/10"
           >
-            {showNotes ? "Hide notes" : "Show notes"}
+            <StickyNote className="h-3.5 w-3.5" />
+            <span>{showNotes ? "Hide notes" : "Show notes"}</span>
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[8px] bg-white text-[#17202A] px-3 py-1.5 text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 rounded-[8px] bg-white text-[#17202A] px-3 py-1.5 text-xs font-semibold"
           >
-            Exit (Esc)
+            <X className="h-3.5 w-3.5" />
+            <span>Exit (Esc)</span>
           </button>
         </div>
       </header>
@@ -199,25 +202,44 @@ export function PresentationOverlay({
         )}
       </div>
 
-      <footer className="px-6 py-4 border-t border-white/15 flex items-center justify-between">
+      <footer className="px-6 py-4 border-t border-white/15 flex items-center justify-between gap-4">
         <button
           type="button"
           disabled={currentIndex === 0}
           onClick={() => setSlideIndex((i) => Math.max(0, i - 1))}
-          className="rounded-[8px] border border-white/25 px-4 py-2 text-xs font-medium disabled:opacity-40 hover:bg-white/10"
+          className="inline-flex items-center gap-1 rounded-[8px] border border-white/25 px-4 py-2 text-xs font-medium disabled:opacity-40 hover:bg-white/10"
         >
-          ← Previous
+          <ChevronLeft className="h-3.5 w-3.5" />
+          <span>Previous</span>
         </button>
-        <span className="text-xs text-white/80 tabular-nums">
-          Slide {currentIndex + 1} of {slides.length}
-        </span>
+
+        <div className="flex items-center gap-2">
+          <div className="hidden sm:flex items-center gap-1.5">
+            {slides.map((s, idx) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSlideIndex(idx)}
+                aria-label={`Go to slide ${idx + 1}`}
+                className={`h-2 rounded-full transition-all ${
+                  idx === currentIndex ? "w-5 bg-[#315EFB]" : "w-2 bg-white/30 hover:bg-white/50"
+                }`}
+              />
+            ))}
+          </div>
+          <span className="text-xs text-white/80 tabular-nums">
+            Slide {currentIndex + 1} of {slides.length}
+          </span>
+        </div>
+
         <button
           type="button"
           disabled={currentIndex >= slides.length - 1}
           onClick={() => setSlideIndex((i) => Math.min(slides.length - 1, i + 1))}
-          className="rounded-[8px] border border-white/25 px-4 py-2 text-xs font-medium disabled:opacity-40 hover:bg-white/10"
+          className="inline-flex items-center gap-1 rounded-[8px] border border-white/25 px-4 py-2 text-xs font-medium disabled:opacity-40 hover:bg-white/10"
         >
-          Next →
+          <span>Next</span>
+          <ChevronRight className="h-3.5 w-3.5" />
         </button>
       </footer>
     </div>

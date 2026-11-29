@@ -1,5 +1,13 @@
 "use client";
 
+import {
+  Download,
+  Eye,
+  FileSpreadsheet,
+  FileText,
+  Layers,
+  TableProperties,
+} from "lucide-react";
 import { useState } from "react";
 import { EmailReviewPanel } from "@/components/EmailReviewPanel";
 import { api, buildDownloadHref, formatUtcToLocal } from "@/lib/api";
@@ -68,8 +76,7 @@ export function ReportsExportsPanel({
   const [error, setError] = useState<string | null>(null);
 
   const effectiveIds = selectedIds.length > 0 ? selectedIds : datasets.slice(0, 1).map((d) => d.id);
-  const availableFields =
-    selectedDataset?.mappings.map((m) => m.canonical_field) ?? [];
+  const availableFields = selectedDataset?.mappings.map((m) => m.canonical_field) ?? [];
 
   async function handlePreviewExcel() {
     if (effectiveIds.length === 0) return;
@@ -149,23 +156,30 @@ export function ReportsExportsPanel({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-5 space-y-4">
-          <div>
-            <h2 className="text-base font-semibold text-[#17202A]">Aligned Excel export (.xlsx)</h2>
-            <p className="text-xs text-[#667085] mt-1">
-              Includes <code>Master</code>, optional segmentation tabs, <code>Data Dictionary</code>
-              , and <code>Processing Notes</code>.
-            </p>
+        <section className="surface-card p-5 space-y-4">
+          <div className="flex items-start gap-2.5">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#16845B]/10 text-[#16845B]">
+              <FileSpreadsheet className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="text-base font-semibold text-[#17202A]">Aligned Excel export (.xlsx)</h2>
+              <p className="text-xs text-[#667085] mt-0.5">
+                Deterministic workbook with <code>Master</code>, segmented tabs,{" "}
+                <code>Data Dictionary</code>, and <code>Processing Notes</code>.
+              </p>
+            </div>
           </div>
 
           {datasets.length === 0 ? (
             <p className="text-sm text-[#667085]">
-              Upload and extract at least one spreadsheet to export an aligned workbook.
+              Upload and extract at least one dataset to export an aligned workbook.
             </p>
           ) : (
-            <>
-              <div className="space-y-2">
-                <p className="text-xs font-medium text-[#17202A]">1. Select source dataset(s)</p>
+            <div className="space-y-4">
+              <div className="rounded-[8px] border border-[#E4E7EC] p-3 space-y-2">
+                <p className="text-xs font-semibold text-[#17202A]">
+                  Step 1 • Select source table(s)
+                </p>
                 <div className="space-y-1.5">
                   {datasets.map((ds) => (
                     <label key={ds.id} className="flex items-center gap-2 text-xs text-[#17202A]">
@@ -174,20 +188,19 @@ export function ReportsExportsPanel({
                         checked={effectiveIds.includes(ds.id)}
                         onChange={() => toggleDataset(ds.id)}
                       />
-                      <span>
-                        {ds.name} ({ds.row_count} rows)
-                      </span>
+                      <span className="truncate">{ds.name}</span>
+                      <span className="text-[#667085] tabular-nums">({ds.row_count} rows)</span>
                     </label>
                   ))}
                 </div>
               </div>
 
-              <div>
+              <div className="rounded-[8px] border border-[#E4E7EC] p-3 space-y-2">
                 <label
                   htmlFor="export-segment-by"
-                  className="block text-xs font-medium text-[#17202A] mb-1"
+                  className="block text-xs font-semibold text-[#17202A]"
                 >
-                  2. Optional segmentation tab field
+                  Step 2 • Segment sheets by field (optional)
                 </label>
                 <select
                   id="export-segment-by"
@@ -207,56 +220,73 @@ export function ReportsExportsPanel({
                 </select>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handlePreviewExcel()}
-                  className="rounded-[8px] border border-[#E4E7EC] px-3 py-2 text-xs font-medium text-[#17202A] hover:bg-[#F7F8FA]"
-                >
-                  Preview sheet structure
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleGenerateExcel()}
-                  className="rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
-                >
-                  {busy ? "Generating..." : "Generate .xlsx workbook"}
-                </button>
-              </div>
-
-              {preview && (
-                <div className="rounded-[8px] bg-[#F7F8FA] border border-[#E4E7EC] p-3 text-xs space-y-2">
-                  <p className="font-medium text-[#17202A] tabular-nums">
-                    Workbook preview: {preview.total_active_rows} active row(s),{" "}
-                    {preview.excluded_rows} excluded row(s)
-                  </p>
-                  {preview.warnings.map((w, i) => (
-                    <p key={i} className="text-[#B7791F]">
-                      ! {w}
-                    </p>
-                  ))}
-                  <ul className="space-y-1">
-                    {preview.sheets.map((s) => (
-                      <li key={s.sheet_name} className="flex justify-between gap-2">
-                        <span className="font-medium text-[#17202A]">{s.sheet_name}</span>
-                        <span className="text-[#667085] tabular-nums">{s.row_count} rows</span>
-                      </li>
-                    ))}
-                  </ul>
+              <div className="rounded-[8px] border border-[#E4E7EC] p-3 space-y-3">
+                <p className="text-xs font-semibold text-[#17202A]">
+                  Step 3 • Preview sheet structure &amp; generate
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handlePreviewExcel()}
+                    className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E4E7EC] px-3 py-2 text-xs font-medium text-[#17202A] hover:bg-[#F7F8FA]"
+                  >
+                    <TableProperties className="h-3.5 w-3.5" />
+                    <span>Preview sheets</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleGenerateExcel()}
+                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5" />
+                    <span>{busy ? "Generating..." : "Generate .xlsx"}</span>
+                  </button>
                 </div>
-              )}
-            </>
+
+                {preview && (
+                  <div className="rounded-[8px] bg-[#F7F8FA] border border-[#E4E7EC] p-3 text-xs space-y-2">
+                    <p className="font-medium text-[#17202A] tabular-nums">
+                      {preview.total_active_rows} active row(s) • {preview.excluded_rows} excluded
+                      row(s)
+                    </p>
+                    {preview.warnings.map((w, i) => (
+                      <p key={i} className="text-[#B7791F]">
+                        ! {w}
+                      </p>
+                    ))}
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {preview.sheets.map((s) => (
+                        <span
+                          key={s.sheet_name}
+                          className="inline-flex items-center gap-1 rounded-[6px] border border-[#E4E7EC] bg-white px-2 py-1 text-[11px]"
+                        >
+                          <Layers className="h-3 w-3 text-[#16845B]" />
+                          <strong className="text-[#17202A]">{s.sheet_name}</strong>
+                          <span className="text-[#667085] tabular-nums">({s.row_count})</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           )}
         </section>
 
-        <section className="rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-5 space-y-4">
-          <div>
-            <h2 className="text-base font-semibold text-[#17202A]">PDF report builder</h2>
-            <p className="text-xs text-[#667085] mt-1">
-              Generates a printable PDF matching your current dashboard values and filters.
-            </p>
+        <section className="surface-card p-5 space-y-4">
+          <div className="flex items-start gap-2.5">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#315EFB]/10 text-[#315EFB]">
+              <FileText className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="text-base font-semibold text-[#17202A]">PDF report builder</h2>
+              <p className="text-xs text-[#667085] mt-0.5">
+                Generates a printable PDF snapshot matching your current dashboard values and
+                filters.
+              </p>
+            </div>
           </div>
 
           {!dashboard ? (
@@ -318,38 +348,66 @@ export function ReportsExportsPanel({
                 <button
                   type="button"
                   onClick={() => setShowPdfPreview((p) => !p)}
-                  className="rounded-[8px] border border-[#E4E7EC] px-3 py-2 text-xs font-medium text-[#17202A] hover:bg-[#F7F8FA]"
+                  className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E4E7EC] px-3 py-2 text-xs font-medium text-[#17202A] hover:bg-[#F7F8FA]"
                 >
-                  {showPdfPreview ? "Hide preview" : "Preview report"}
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>{showPdfPreview ? "Hide preview" : "Preview document"}</span>
                 </button>
                 <button
                   type="button"
                   disabled={busy || sections.length === 0}
                   onClick={() => void handleGeneratePdf()}
-                  className="rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
                 >
-                  {busy ? "Generating..." : "Generate .pdf report"}
+                  <FileText className="h-3.5 w-3.5" />
+                  <span>{busy ? "Generating..." : "Generate .pdf report"}</span>
                 </button>
               </div>
 
               {showPdfPreview && (
-                <div className="rounded-[8px] bg-[#F7F8FA] border border-[#E4E7EC] p-3 text-xs space-y-2">
-                  <p className="font-semibold text-[#17202A]">
-                    Preview — {dashboard.title} ({reportingPeriod})
-                  </p>
-                  {sections.includes("overview") && (
-                    <p className="text-[#667085]">
-                      {customSummary.trim() || dashboard.summary_text}
+                <div className="rounded-[8px] bg-[#FFFFFF] border border-[#E4E7EC] shadow-xs p-4 text-xs space-y-3">
+                  <div className="border-b border-[#E4E7EC] pb-2">
+                    <p className="text-sm font-semibold text-[#17202A]">{projectName}</p>
+                    <p className="text-[11px] text-[#667085] tabular-nums">
+                      Period: {reportingPeriod} • {dashboard.active_row_count}/
+                      {dashboard.total_row_count} active rows
                     </p>
+                  </div>
+                  {sections.includes("overview") && (
+                    <div className="space-y-0.5">
+                      <p className="font-semibold text-[#17202A]">Executive Overview</p>
+                      <p className="text-[#667085]">
+                        {customSummary.trim() || dashboard.summary_text}
+                      </p>
+                    </div>
                   )}
                   {sections.includes("kpis") && (
-                    <ul className="space-y-0.5 tabular-nums">
-                      {dashboard.kpis.map((k) => (
-                        <li key={k.id}>
-                          • <strong>{k.name}:</strong> {k.formatted_value}
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="space-y-1">
+                      <p className="font-semibold text-[#17202A]">Key Metrics</p>
+                      <div className="grid grid-cols-2 gap-1.5 tabular-nums">
+                        {dashboard.kpis.map((k) => (
+                          <div
+                            key={k.id}
+                            className="rounded border border-[#E4E7EC] bg-[#F7F8FA] px-2 py-1"
+                          >
+                            <span className="block text-[10px] text-[#667085]">{k.name}</span>
+                            <span className="font-semibold text-[#17202A]">{k.formatted_value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {sections.includes("charts") && (
+                    <div className="space-y-1">
+                      <p className="font-semibold text-[#17202A]">Chart Summaries</p>
+                      <ul className="space-y-0.5 text-[#667085]">
+                        {dashboard.charts.map((c) => (
+                          <li key={c.id}>
+                            • <strong>{c.title}:</strong> {c.accessible_summary}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   )}
                 </div>
               )}
@@ -368,9 +426,10 @@ export function ReportsExportsPanel({
         onDeliveryChanged={onDeliveryChanged}
       />
 
-      <section className="rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] overflow-hidden">
-        <div className="px-5 py-3 border-b border-[#E4E7EC]">
+      <section className="surface-card overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#E4E7EC] flex items-center justify-between">
           <h3 className="text-sm font-semibold text-[#17202A]">Generated exports &amp; reports</h3>
+          <span className="text-xs text-[#667085] tabular-nums">{exportsList.length} file(s)</span>
         </div>
         {exportsList.length === 0 ? (
           <div className="p-6 text-center text-sm text-[#667085]">
@@ -391,9 +450,13 @@ export function ReportsExportsPanel({
                 {exportsList.map((exp) => {
                   const href = buildDownloadHref(exp.download_url);
                   return (
-                    <tr key={exp.id}>
+                    <tr key={exp.id} className="hover:bg-[#F7F8FA]/60">
                       <td className="py-2.5 px-4 font-medium text-[#17202A]">{exp.filename}</td>
-                      <td className="py-2.5 px-4 uppercase text-[#667085]">{exp.output_type}</td>
+                      <td className="py-2.5 px-4">
+                        <span className="rounded bg-[#F7F8FA] border border-[#E4E7EC] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#667085]">
+                          {exp.output_type}
+                        </span>
+                      </td>
                       <td className="py-2.5 px-4 tabular-nums text-[#667085]">
                         {formatUtcToLocal(exp.created_at)}
                       </td>
@@ -401,9 +464,10 @@ export function ReportsExportsPanel({
                         {href && (
                           <a
                             href={href}
-                            className="font-medium text-[#315EFB] hover:underline"
+                            className="inline-flex items-center gap-1 font-medium text-[#315EFB] hover:underline"
                           >
-                            Download
+                            <Download className="h-3.5 w-3.5" />
+                            <span>Download</span>
                           </a>
                         )}
                       </td>

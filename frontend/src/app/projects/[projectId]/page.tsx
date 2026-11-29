@@ -1,8 +1,15 @@
 "use client";
 
+import {
+  ArrowRight,
+  ChevronRight,
+  Download,
+  FileSpreadsheet,
+  RefreshCw,
+} from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { DashboardPanel } from "@/components/DashboardPanel";
 import { ExtractionReviewPanel } from "@/components/ExtractionReviewPanel";
@@ -10,6 +17,8 @@ import { FileDropzone } from "@/components/FileDropzone";
 import { PresentationOverlay } from "@/components/PresentationOverlay";
 import { ReportsExportsPanel } from "@/components/ReportsExportsPanel";
 import { StatusBadge } from "@/components/StatusBadge";
+import { ToastStack, type ToastItem } from "@/components/Toast";
+import { WorkflowStepper } from "@/components/WorkflowStepper";
 import {
   ApiError,
   api,
@@ -30,11 +39,14 @@ import type {
   User,
 } from "@/lib/types";
 
+type ProjectTab = "overview" | "files" | "review" | "dashboard" | "reports";
+
 function ProjectDetailSkeleton() {
   return (
     <div className="min-h-screen bg-[#F7F8FA] p-8">
-      <div className="max-w-5xl mx-auto space-y-4">
+      <div className="max-w-6xl mx-auto space-y-4">
         <div className="h-8 w-64 rounded-[8px] bg-[#E4E7EC]/70 animate-pulse" />
+        <div className="h-24 rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] animate-pulse" />
         <div className="h-44 rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] animate-pulse" />
       </div>
     </div>
@@ -65,9 +77,7 @@ function ProjectDetailContent() {
   const [deliveries, setDeliveries] = useState<EmailDelivery[]>([]);
   const [presentationOpen, setPresentationOpen] = useState(false);
   const [loadingDatasetDetail, setLoadingDatasetDetail] = useState(false);
-  const [activeTab, setActiveTab] = useState<
-    "overview" | "files" | "review" | "dashboard" | "reports"
-  >("overview");
+  const [activeTab, setActiveTab] = useState<ProjectTab>("overview");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -75,8 +85,16 @@ function ProjectDetailContent() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [batchResults, setBatchResults] = useState<BatchFileResult[]>([]);
-
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [reloadTick, setReloadTick] = useState(0);
+
+  const pushToast = useCallback((tone: ToastItem["tone"], message: string) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, tone, message }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4500);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -160,8 +178,11 @@ function ProjectDetailContent() {
     try {
       const updated = await api.reprocessFile(fileId);
       setFiles((prev) => prev.map((f) => (f.id === fileId ? updated : f)));
+      pushToast("info", `Re-queued '${updated.original_filename}' for extraction.`);
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Failed to queue file reprocessing.");
+      const msg = err instanceof Error ? err.message : "Failed to queue file reprocessing.";
+      setUploadError(msg);
+      pushToast("error", msg);
     }
   }
 
@@ -195,6 +216,10 @@ function ProjectDetailContent() {
           : d
       )
     );
+    pushToast(
+      "success",
+      updated.mappings_confirmed ? "Schema mappings confirmed." : "Dataset changes saved."
+    );
   }
 
   async function handleFilesSelected(selected: File[]) {
@@ -204,6 +229,17 @@ function ProjectDetailContent() {
     try {
       const response = await api.uploadProjectFiles(projectId, selected);
       setBatchResults(response.results);
+      const acceptedCount = response.results.filter((r) => r.accepted).length;
+      const rejectedCount = response.results.length - acceptedCount;
+      if (acceptedCount > 0) {
+        pushToast(
+          rejectedCount > 0 ? "warning" : "success",
+          `${acceptedCount} file(s) accepted${rejectedCount > 0 ? `, ${rejectedCount} rejected` : ""}.`
+        );
+      } else {
+        pushToast("error", "All files in batch were rejected. Review reasons below.");
+      }
+
       const [updatedProject, updatedFiles, updatedDatasets] = await Promise.all([
         api.getProject(projectId),
         api.listProjectFiles(projectId),
@@ -216,27 +252,22 @@ function ProjectDetailContent() {
         await handleSelectDataset(updatedDatasets[0].id);
       }
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Upload failed.");
+      const msg = err instanceof Error ? err.message : "Upload failed.";
+      setUploadError(msg);
+      pushToast("error", msg);
     } finally {
       setUploading(false);
     }
   }
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-[#F7F8FA] p-8">
-        <div className="max-w-5xl mx-auto space-y-4">
-          <div className="h-8 w-64 rounded-[8px] bg-[#E4E7EC]/70 animate-pulse" />
-          <div className="h-44 rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] animate-pulse" />
-        </div>
-      </div>
-    );
+    return <ProjectDetailSkeleton />;
   }
 
   if (error || !user || !project) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F7F8FA] p-4">
-        <div className="max-w-md w-full rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-6 space-y-4">
+        <div className="max-w-md w-full surface-card p-6 space-y-4">
           <h1 className="text-lg font-semibold text-[#17202A]">Project unavailable</h1>
           <p className="text-sm text-[#C0392B]">{error ?? "Could not load this project."}</p>
           <div className="flex items-center gap-3">
@@ -259,20 +290,27 @@ function ProjectDetailContent() {
     );
   }
 
+  const mappingsConfirmed =
+    datasets.length > 0 && datasets.every((ds) => ds.mappings_confirmed);
+  const openWarningsTotal = datasets.reduce((sum, d) => sum + d.open_warnings_count, 0);
+
   return (
     <AppShell user={user} onSignOut={() => void handleSignOut()}>
-      <div className="max-w-5xl mx-auto space-y-6">
-        <header className="space-y-3 border-b border-[#E4E7EC] pb-4">
-          <div className="text-xs text-[#667085]">
+      <div className="max-w-6xl mx-auto space-y-6">
+        <header className="space-y-4 border-b border-[#E4E7EC] pb-4">
+          <div className="flex items-center gap-1.5 text-xs text-[#667085]">
             <Link href="/" className="hover:text-[#17202A]">
               Workspace
-            </Link>{" "}
-            / <span className="text-[#17202A] font-medium">{project.name}</span>
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="text-[#17202A] font-medium truncate">{project.name}</span>
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
             <div>
-              <h1 className="text-2xl font-semibold text-[#17202A]">{project.name}</h1>
+              <h1 className="text-2xl font-semibold text-[#17202A] tracking-tight">
+                {project.name}
+              </h1>
               {project.description && (
                 <p className="text-sm text-[#667085] mt-1">{project.description}</p>
               )}
@@ -282,97 +320,111 @@ function ProjectDetailContent() {
             </p>
           </div>
 
-          <div role="tablist" aria-label="Project sections" className="flex items-center gap-2 pt-2">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "overview"}
-              onClick={() => setActiveTab("overview")}
-              className={`px-3 py-1.5 rounded-[8px] text-sm font-medium ${
-                activeTab === "overview"
-                  ? "bg-[#315EFB] text-white"
-                  : "text-[#667085] hover:text-[#17202A] bg-[#FFFFFF] border border-[#E4E7EC]"
-              }`}
-            >
-              Overview
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "files"}
-              onClick={() => setActiveTab("files")}
-              className={`px-3 py-1.5 rounded-[8px] text-sm font-medium tabular-nums ${
-                activeTab === "files"
-                  ? "bg-[#315EFB] text-white"
-                  : "text-[#667085] hover:text-[#17202A] bg-[#FFFFFF] border border-[#E4E7EC]"
-              }`}
-            >
-              Files & Data ({files.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "review"}
-              onClick={() => setActiveTab("review")}
-              className={`px-3 py-1.5 rounded-[8px] text-sm font-medium tabular-nums ${
-                activeTab === "review"
-                  ? "bg-[#315EFB] text-white"
-                  : "text-[#667085] hover:text-[#17202A] bg-[#FFFFFF] border border-[#E4E7EC]"
-              }`}
-            >
-              Extraction Review ({datasets.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "dashboard"}
-              onClick={() => setActiveTab("dashboard")}
-              className={`px-3 py-1.5 rounded-[8px] text-sm font-medium ${
-                activeTab === "dashboard"
-                  ? "bg-[#315EFB] text-white"
-                  : "text-[#667085] hover:text-[#17202A] bg-[#FFFFFF] border border-[#E4E7EC]"
-              }`}
-            >
-              Dashboard
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "reports"}
-              onClick={() => setActiveTab("reports")}
-              className={`px-3 py-1.5 rounded-[8px] text-sm font-medium tabular-nums ${
-                activeTab === "reports"
-                  ? "bg-[#315EFB] text-white"
-                  : "text-[#667085] hover:text-[#17202A] bg-[#FFFFFF] border border-[#E4E7EC]"
-              }`}
-            >
-              Reports &amp; Exports ({exportsList.length})
-            </button>
+          <WorkflowStepper
+            hasFiles={files.length > 0}
+            hasDatasets={datasets.length > 0}
+            mappingsConfirmed={mappingsConfirmed}
+            hasDashboard={dashboard !== null}
+            hasExports={exportsList.length > 0}
+            activeTab={activeTab}
+            onNavigate={setActiveTab}
+          />
+
+          <div
+            role="tablist"
+            aria-label="Project sections"
+            className="flex flex-wrap items-center gap-2 pt-1"
+          >
+            {(
+              [
+                { id: "overview", label: "Overview" },
+                { id: "files", label: `Files & Data (${files.length})` },
+                { id: "review", label: `Extraction Review (${datasets.length})` },
+                { id: "dashboard", label: "Dashboard" },
+                { id: "reports", label: `Reports & Exports (${exportsList.length})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-3.5 py-1.5 rounded-[8px] text-sm font-medium tabular-nums transition-colors ${
+                  activeTab === tab.id
+                    ? "bg-[#315EFB] text-white"
+                    : "text-[#667085] hover:text-[#17202A] bg-[#FFFFFF] border border-[#E4E7EC]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
         </header>
 
         {activeTab === "overview" && (
-          <section className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-4">
+          <section className="space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="surface-card p-4">
                 <p className="text-xs font-medium text-[#667085]">Uploaded files</p>
                 <p className="text-2xl font-semibold text-[#17202A] tabular-nums mt-1">
                   {files.length}
                 </p>
               </div>
-              <div className="rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-4">
+              <div className="surface-card p-4">
                 <p className="text-xs font-medium text-[#667085]">Extracted tables</p>
                 <p className="text-2xl font-semibold text-[#16845B] tabular-nums mt-1">
                   {datasets.length}
                 </p>
               </div>
-              <div className="rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-4">
+              <div className="surface-card p-4">
+                <p className="text-xs font-medium text-[#667085]">Open quality warnings</p>
+                <p
+                  className={`text-2xl font-semibold tabular-nums mt-1 ${
+                    openWarningsTotal > 0 ? "text-[#B7791F]" : "text-[#16845B]"
+                  }`}
+                >
+                  {openWarningsTotal}
+                </p>
+              </div>
+              <div className="surface-card p-4">
                 <p className="text-xs font-medium text-[#667085]">Reporting context</p>
                 <p className="text-base font-medium text-[#17202A] mt-2">
                   {project.reporting_context ?? "Auto-detect"}
                 </p>
               </div>
             </div>
+
+            {datasets.length > 0 && (
+              <div className="surface-card p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-[#17202A]">
+                    {mappingsConfirmed
+                      ? dashboard
+                        ? "Dashboard ready to inspect, present, or export"
+                        : "Mappings confirmed — ready to generate dashboard"
+                      : "Extracted tables are ready for schema & quality review"}
+                  </p>
+                  <p className="text-xs text-[#667085]">
+                    {mappingsConfirmed
+                      ? "Open the Dashboard tab to explore KPIs and charts, or export a clean workbook."
+                      : "Verify inferred column types and resolve or dismiss any flagged warnings."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveTab(mappingsConfirmed ? "dashboard" : "review")
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-xs font-medium text-white shrink-0"
+                >
+                  <span>
+                    {mappingsConfirmed ? "Open Dashboard" : "Review extracted data"}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
 
             <FileDropzone uploading={uploading} onFilesSelected={handleFilesSelected} />
           </section>
@@ -384,50 +436,7 @@ function ProjectDetailContent() {
           </section>
         )}
 
-        {activeTab === "review" && (
-          <ExtractionReviewPanel
-            datasets={datasets}
-            selectedDataset={selectedDataset}
-            loadingDetail={loadingDatasetDetail}
-            onSelectDataset={(id) => void handleSelectDataset(id)}
-            onDatasetUpdated={handleDatasetUpdated}
-          />
-        )}
-
-        {activeTab === "dashboard" && (
-          <DashboardPanel
-            projectId={projectId}
-            datasets={datasets}
-            dashboard={dashboard}
-            onDashboardChanged={setDashboard}
-            onOpenPresentation={() => setPresentationOpen(true)}
-          />
-        )}
-
-        {activeTab === "reports" && (
-          <ReportsExportsPanel
-            projectId={projectId}
-            projectName={project.name}
-            datasets={datasets}
-            selectedDataset={selectedDataset}
-            dashboard={dashboard}
-            exportsList={exportsList}
-            gmailStatus={gmailStatus}
-            deliveries={deliveries}
-            onExportCreated={(rec) => setExportsList((prev) => [rec, ...prev])}
-            onGmailStatusChanged={setGmailStatus}
-            onDeliveryChanged={(deliv) =>
-              setDeliveries((prev) => {
-                const exists = prev.some((d) => d.id === deliv.id);
-                return exists
-                  ? prev.map((d) => (d.id === deliv.id ? deliv : d))
-                  : [deliv, ...prev];
-              })
-            }
-          />
-        )}
-
-        {uploadError && (
+        {(activeTab === "overview" || activeTab === "files") && uploadError && (
           <p
             role="alert"
             className="rounded-[8px] border border-[#C0392B]/30 bg-[#C0392B]/10 px-4 py-3 text-sm text-[#C0392B]"
@@ -436,12 +445,12 @@ function ProjectDetailContent() {
           </p>
         )}
 
-        {batchResults.length > 0 && (
+        {(activeTab === "overview" || activeTab === "files") && batchResults.length > 0 && (
           <section
             aria-label="Latest upload batch results"
-            className="rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-4 space-y-2"
+            className="surface-card p-4 space-y-2"
           >
-            <h2 className="text-sm font-semibold text-[#17202A]">Upload batch results</h2>
+            <h2 className="text-sm font-semibold text-[#17202A]">Latest upload batch</h2>
             <ul className="divide-y divide-[#E4E7EC]">
               {batchResults.map((item, idx) => (
                 <li
@@ -464,84 +473,152 @@ function ProjectDetailContent() {
           </section>
         )}
 
-        <section className="rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#E4E7EC] flex items-center justify-between">
-            <h2 className="text-base font-semibold text-[#17202A]">Uploaded source files</h2>
-            <span className="text-xs text-[#667085]">Originals preserved immutably</span>
-          </div>
+        {activeTab === "files" && (
+          <section className="surface-card overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#E4E7EC] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileSpreadsheet className="h-4 w-4 text-[#315EFB]" />
+                <h2 className="text-base font-semibold text-[#17202A]">Uploaded source files</h2>
+              </div>
+              <span className="text-xs text-[#667085]">Originals preserved immutably</span>
+            </div>
 
-          {files.length === 0 ? (
-            <div className="p-8 text-center text-sm text-[#667085]">
-              No files uploaded to this project yet. Use the upload area above to add spreadsheets,
-              PDFs, or table images.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E4E7EC] bg-[#F7F8FA] text-xs font-medium text-[#667085]">
-                    <th className="py-3 px-4">Filename</th>
-                    <th className="py-3 px-4">Format</th>
-                    <th className="py-3 px-4">Size</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Uploaded</th>
-                    <th className="py-3 px-4 text-right">Original</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E4E7EC]">
-                  {files.map((file) => {
-                    const href = buildDownloadHref(file.download_url);
-                    return (
-                      <tr key={file.id} className="hover:bg-[#F7F8FA]/60">
-                        <td className="py-3 px-4 font-medium text-[#17202A]">
-                          {file.original_filename}
-                        </td>
-                        <td className="py-3 px-4 text-[#667085] uppercase">{file.extension}</td>
-                        <td className="py-3 px-4 text-[#667085] tabular-nums">
-                          {formatFileSize(file.size_bytes)}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="space-y-1">
-                            <StatusBadge status={file.status} />
-                            {file.error_message && (
-                              <p className="text-[11px] text-[#C0392B] max-w-xs">
-                                {file.error_message}
-                              </p>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 text-[#667085] tabular-nums">
-                          {formatUtcToLocal(file.created_at)}
-                        </td>
-                        <td className="py-3 px-4 text-right space-x-3 whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => void handleReprocessFile(file.id)}
-                            disabled={file.status === "queued" || file.status === "processing"}
-                            className="text-xs font-medium text-[#667085] hover:text-[#17202A] disabled:opacity-40"
-                          >
-                            Reprocess
-                          </button>
-                          {href ? (
-                            <a
-                              href={href}
-                              className="text-xs font-medium text-[#315EFB] hover:underline"
-                            >
-                              Download
-                            </a>
-                          ) : (
-                            <span className="text-xs text-[#667085]">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+            {files.length === 0 ? (
+              <div className="p-8 text-center text-sm text-[#667085]">
+                No files uploaded to this project yet. Use the upload area above to add
+                spreadsheets, PDFs, or table images.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#E4E7EC] bg-[#F7F8FA] text-xs font-medium text-[#667085]">
+                      <th className="py-3 px-4">Filename</th>
+                      <th className="py-3 px-4">Format</th>
+                      <th className="py-3 px-4">Size</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4">Uploaded</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E4E7EC]">
+                    {files.map((file) => {
+                      const href = buildDownloadHref(file.download_url);
+                      return (
+                        <tr key={file.id} className="hover:bg-[#F7F8FA]/60">
+                          <td className="py-3 px-4 font-medium text-[#17202A]">
+                            {file.original_filename}
+                          </td>
+                          <td className="py-3 px-4 text-[#667085] uppercase text-xs font-medium">
+                            {file.extension}
+                          </td>
+                          <td className="py-3 px-4 text-[#667085] tabular-nums">
+                            {formatFileSize(file.size_bytes)}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="space-y-1">
+                              <StatusBadge status={file.status} />
+                              {file.error_message && (
+                                <p className="text-[11px] text-[#C0392B] max-w-xs">
+                                  {file.error_message}
+                                </p>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-[#667085] tabular-nums text-xs">
+                            {formatUtcToLocal(file.created_at)}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-3">
+                              <button
+                                type="button"
+                                onClick={() => void handleReprocessFile(file.id)}
+                                disabled={
+                                  file.status === "queued" || file.status === "processing"
+                                }
+                                className="inline-flex items-center gap-1 text-xs font-medium text-[#667085] hover:text-[#17202A] disabled:opacity-40"
+                              >
+                                <RefreshCw className="h-3 w-3" />
+                                <span>Reprocess</span>
+                              </button>
+                              {href ? (
+                                <a
+                                  href={href}
+                                  className="inline-flex items-center gap-1 text-xs font-medium text-[#315EFB] hover:underline"
+                                >
+                                  <Download className="h-3 w-3" />
+                                  <span>Download</span>
+                                </a>
+                              ) : (
+                                <span className="text-xs text-[#667085]">—</span>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+
+        {activeTab === "review" && (
+          <ExtractionReviewPanel
+            datasets={datasets}
+            selectedDataset={selectedDataset}
+            loadingDetail={loadingDatasetDetail}
+            onSelectDataset={(id) => void handleSelectDataset(id)}
+            onDatasetUpdated={handleDatasetUpdated}
+          />
+        )}
+
+        {activeTab === "dashboard" && (
+          <DashboardPanel
+            projectId={projectId}
+            datasets={datasets}
+            dashboard={dashboard}
+            onDashboardChanged={(dash) => {
+              setDashboard(dash);
+              pushToast("success", "Dashboard updated.");
+            }}
+            onOpenPresentation={() => setPresentationOpen(true)}
+          />
+        )}
+
+        {activeTab === "reports" && (
+          <ReportsExportsPanel
+            projectId={projectId}
+            projectName={project.name}
+            datasets={datasets}
+            selectedDataset={selectedDataset}
+            dashboard={dashboard}
+            exportsList={exportsList}
+            gmailStatus={gmailStatus}
+            deliveries={deliveries}
+            onExportCreated={(rec) => {
+              setExportsList((prev) => [rec, ...prev]);
+              pushToast("success", `Generated '${rec.filename}'.`);
+            }}
+            onGmailStatusChanged={setGmailStatus}
+            onDeliveryChanged={(deliv) => {
+              setDeliveries((prev) => {
+                const exists = prev.some((d) => d.id === deliv.id);
+                return exists
+                  ? prev.map((d) => (d.id === deliv.id ? deliv : d))
+                  : [deliv, ...prev];
+              });
+              if (deliv.status === "sent") {
+                pushToast("success", `Email sent to ${deliv.recipients.join(", ")}.`);
+              } else if (deliv.status === "failed") {
+                pushToast("error", deliv.error_message ?? "Email send failed.");
+              }
+            }}
+          />
+        )}
       </div>
+
       {dashboard && (
         <PresentationOverlay
           open={presentationOpen}
@@ -550,6 +627,11 @@ function ProjectDetailContent() {
           onClose={() => setPresentationOpen(false)}
         />
       )}
+
+      <ToastStack
+        toasts={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+      />
     </AppShell>
   );
 }

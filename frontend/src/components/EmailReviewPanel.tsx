@@ -1,5 +1,13 @@
 "use client";
 
+import {
+  CheckCircle2,
+  Mail,
+  Paperclip,
+  Send,
+  ShieldCheck,
+  Unplug,
+} from "lucide-react";
 import { useState } from "react";
 import { api, formatUtcToLocal } from "@/lib/api";
 import type { EmailDelivery, ExportRecord, GmailIntegrationStatus } from "@/lib/types";
@@ -35,12 +43,10 @@ export function EmailReviewPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function parsedRecipients(): string[] {
-    return recipientsRaw
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
+  const recipientList = recipientsRaw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   function toggleAttachment(id: string) {
     setAttachmentIds((prev) =>
@@ -75,8 +81,7 @@ export function EmailReviewPanel({
   }
 
   async function handlePrepareDraft() {
-    const recipients = parsedRecipients();
-    if (recipients.length === 0) {
+    if (recipientList.length === 0) {
       setError("Enter at least one recipient email address.");
       return;
     }
@@ -88,7 +93,7 @@ export function EmailReviewPanel({
     setError(null);
     try {
       const draft = await api.createEmailDraft(projectId, {
-        recipients,
+        recipients: recipientList,
         subject: subject.trim(),
         body: body.trim(),
         attachment_ids: attachmentIds,
@@ -143,14 +148,19 @@ export function EmailReviewPanel({
   );
 
   return (
-    <section className="rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-5 space-y-5">
+    <section className="surface-card p-5 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#E4E7EC] pb-4">
-        <div>
-          <h2 className="text-base font-semibold text-[#17202A]">Email review &amp; Gmail dispatch</h2>
-          <p className="text-xs text-[#667085] mt-0.5">
-            Drafting never sends email. Sending requires connecting Gmail and confirming recipients,
-            message, and attachments.
-          </p>
+        <div className="flex items-start gap-2.5">
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#315EFB]/10 text-[#315EFB]">
+            <Mail className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="text-base font-semibold text-[#17202A]">Email review &amp; Gmail dispatch</h2>
+            <p className="text-xs text-[#667085] mt-0.5">
+              Drafting never sends email. Sending requires connecting Gmail and confirming recipients,
+              message, and attachments.
+            </p>
+          </div>
         </div>
 
         {gmailStatus && (
@@ -161,16 +171,18 @@ export function EmailReviewPanel({
               </span>
             ) : gmailStatus.connected ? (
               <>
-                <span className="rounded-full bg-[#16845B]/10 border border-[#16845B]/30 px-3 py-1 text-xs font-medium text-[#16845B]">
-                  ✓ Connected: {gmailStatus.connected_email}
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#16845B]/10 border border-[#16845B]/30 px-3 py-1 text-xs font-medium text-[#16845B]">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>Connected: {gmailStatus.connected_email}</span>
                 </span>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => void handleDisconnectGmail()}
-                  className="rounded-[8px] border border-[#E4E7EC] px-3 py-1.5 text-xs font-medium text-[#667085] hover:text-[#C0392B]"
+                  className="inline-flex items-center gap-1 rounded-[8px] border border-[#E4E7EC] px-3 py-1.5 text-xs font-medium text-[#667085] hover:text-[#C0392B]"
                 >
-                  Disconnect
+                  <Unplug className="h-3.5 w-3.5" />
+                  <span>Disconnect</span>
                 </button>
               </>
             ) : (
@@ -178,9 +190,10 @@ export function EmailReviewPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => void handleConnectGmail()}
-                className="rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-3.5 py-1.5 text-xs font-medium text-white"
+                className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-3.5 py-1.5 text-xs font-medium text-white"
               >
-                Connect Gmail
+                <Mail className="h-3.5 w-3.5" />
+                <span>Connect Gmail</span>
               </button>
             )}
           </div>
@@ -224,6 +237,18 @@ export function EmailReviewPanel({
               placeholder="lead@company.com, ops@company.com"
               className="w-full rounded-[8px] border border-[#E4E7EC] px-3 py-2 text-xs bg-white"
             />
+            {recipientList.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-2">
+                {recipientList.map((r, i) => (
+                  <span
+                    key={`${r}-${i}`}
+                    className="rounded-full border border-[#E4E7EC] bg-[#F7F8FA] px-2.5 py-0.5 text-[11px] font-medium text-[#17202A]"
+                  >
+                    {r}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           <div>
@@ -254,11 +279,14 @@ export function EmailReviewPanel({
         </div>
 
         <div className="space-y-3">
-          <p className="text-xs font-medium text-[#17202A]">Attachments from generated exports</p>
+          <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#17202A]">
+            <Paperclip className="h-3.5 w-3.5 text-[#667085]" />
+            <span>Attachments from generated exports</span>
+          </p>
           {exportsList.length === 0 ? (
-            <p className="text-xs text-[#667085]">
-              No .xlsx workbooks or .pdf reports generated yet. You can still send a summary email
-              or generate exports above first.
+            <p className="text-xs text-[#667085] rounded-[8px] border border-dashed border-[#E4E7EC] p-4">
+              No .xlsx workbooks or .pdf reports generated yet. Generate exports above to attach
+              them here.
             </p>
           ) : (
             <div className="space-y-1.5 max-h-48 overflow-y-auto border border-[#E4E7EC] rounded-[8px] p-3">
@@ -269,8 +297,10 @@ export function EmailReviewPanel({
                     checked={attachmentIds.includes(exp.id)}
                     onChange={() => toggleAttachment(exp.id)}
                   />
-                  <span className="truncate">{exp.filename}</span>
-                  <span className="text-[#667085] uppercase">({exp.output_type})</span>
+                  <span className="truncate flex-1">{exp.filename}</span>
+                  <span className="rounded bg-[#F7F8FA] border border-[#E4E7EC] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#667085]">
+                    {exp.output_type}
+                  </span>
                 </label>
               ))}
             </div>
@@ -281,11 +311,14 @@ export function EmailReviewPanel({
               type="button"
               disabled={busy || !gmailStatus?.connected}
               onClick={() => void handlePrepareDraft()}
-              className="rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
             >
-              {gmailStatus?.connected
-                ? "Review & confirm send..."
-                : "Connect Gmail above to send"}
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>
+                {gmailStatus?.connected
+                  ? "Review & confirm send..."
+                  : "Connect Gmail above to send"}
+              </span>
             </button>
           </div>
         </div>
@@ -300,14 +333,15 @@ export function EmailReviewPanel({
             {deliveries.map((d) => (
               <li
                 key={d.id}
-                className="py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+                className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
               >
                 <div>
                   <p className="font-medium text-[#17202A]">
                     {d.subject} → {d.recipients.join(", ")}
                   </p>
                   <p className="text-[#667085] tabular-nums">
-                    Status: <strong>{d.status}</strong> • Updated {formatUtcToLocal(d.updated_at)}
+                    Status: <strong className="uppercase">{d.status}</strong> • Updated{" "}
+                    {formatUtcToLocal(d.updated_at)}
                     {d.provider_message_id ? ` • ID: ${d.provider_message_id}` : ""}
                   </p>
                   {d.error_message && <p className="text-[#C0392B]">{d.error_message}</p>}
@@ -346,7 +380,7 @@ export function EmailReviewPanel({
           aria-modal="true"
           aria-labelledby="confirm-send-title"
         >
-          <div className="w-full max-w-lg rounded-[12px] bg-[#FFFFFF] border border-[#E4E7EC] p-6 space-y-4">
+          <div className="w-full max-w-lg surface-card p-6 space-y-4">
             <h3 id="confirm-send-title" className="text-lg font-semibold text-[#17202A]">
               Confirm email send
             </h3>
@@ -384,9 +418,10 @@ export function EmailReviewPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => void handleConfirmSend()}
-                className="rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
               >
-                {busy ? "Sending..." : "Send email now"}
+                <Send className="h-3.5 w-3.5" />
+                <span>{busy ? "Sending..." : "Send email now"}</span>
               </button>
             </div>
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { BarChart2, FolderKanban, LogOut } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { User } from "@/lib/types";
@@ -10,6 +11,13 @@ interface AppShellProps {
   children: ReactNode;
 }
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "U";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function AppShell({ user, onSignOut, children }: AppShellProps) {
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-[#F7F8FA] text-[#17202A]">
@@ -18,22 +26,23 @@ export function AppShell({ user, onSignOut, children }: AppShellProps) {
           <div className="px-5 py-4 border-b border-[#E4E7EC] flex items-center justify-between md:block">
             <Link
               href="/"
-              className="inline-flex items-center gap-2 font-semibold text-[15px] text-[#17202A]"
+              className="inline-flex items-center gap-2.5 font-semibold text-[15px] text-[#17202A]"
             >
               <span
                 aria-hidden="true"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] bg-[#315EFB] text-white text-xs font-bold"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#315EFB] text-white"
               >
-                AD
+                <BarChart2 className="h-4 w-4" />
               </span>
-              <span>Adaptive Dashboard</span>
+              <span>Adaptive AI</span>
             </Link>
             <button
               type="button"
               onClick={onSignOut}
-              className="md:hidden text-xs font-medium text-[#667085] hover:text-[#17202A] px-2.5 py-1.5 rounded-[8px] border border-[#E4E7EC]"
+              className="md:hidden inline-flex items-center gap-1.5 text-xs font-medium text-[#667085] hover:text-[#17202A] px-2.5 py-1.5 rounded-[8px] border border-[#E4E7EC]"
             >
-              Sign out
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Sign out</span>
             </button>
           </div>
 
@@ -42,22 +51,32 @@ export function AppShell({ user, onSignOut, children }: AppShellProps) {
               href="/"
               className="flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-sm font-medium bg-[#315EFB]/10 text-[#315EFB]"
             >
+              <FolderKanban className="h-4 w-4" />
               <span>Workspace</span>
             </Link>
           </nav>
         </div>
 
         <div className="hidden md:block p-4 border-t border-[#E4E7EC] space-y-3">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-[#17202A] truncate">{user.full_name}</p>
-            <p className="text-xs text-[#667085] truncate">{user.email}</p>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              aria-hidden="true"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#315EFB]/10 text-[#315EFB] text-xs font-semibold"
+            >
+              {getInitials(user.full_name)}
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-[#17202A] truncate">{user.full_name}</p>
+              <p className="text-xs text-[#667085] truncate">{user.email}</p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onSignOut}
-            className="w-full text-left px-3 py-2 rounded-[8px] text-sm font-medium text-[#667085] hover:text-[#17202A] hover:bg-[#F7F8FA] border border-[#E4E7EC] transition-colors"
+            className="w-full inline-flex items-center gap-2 px-3 py-2 rounded-[8px] text-sm font-medium text-[#667085] hover:text-[#17202A] hover:bg-[#F7F8FA] border border-[#E4E7EC] transition-colors"
           >
-            Sign out
+            <LogOut className="h-4 w-4" />
+            <span>Sign out</span>
           </button>
         </div>
       </aside>
