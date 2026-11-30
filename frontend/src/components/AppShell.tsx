@@ -1,8 +1,10 @@
 "use client";
 
 import { BarChart2, FolderKanban, LogOut } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import chameleonLogo from "@/app/chameleonlogo.png";
 import type { User } from "@/lib/types";
 
 interface AppShellProps {
@@ -26,15 +28,21 @@ export function AppShell({ user, onSignOut, children }: AppShellProps) {
           <div className="px-5 py-4 border-b border-[#E4E7EC] flex items-center justify-between md:block">
             <Link
               href="/"
-              className="inline-flex items-center gap-2.5 font-semibold text-[15px] text-[#17202A]"
+              aria-label="Adaptive AI Dashboard home"
+              className="inline-flex items-center gap-2.5"
             >
               <span
                 aria-hidden="true"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#315EFB] text-white"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#315EFB] text-white"
               >
                 <BarChart2 className="h-4 w-4" />
               </span>
-              <span>Adaptive AI</span>
+              <Image
+                src={chameleonLogo}
+                alt="Adaptive AI Dashboard"
+                priority
+                className="h-12 w-auto"
+              />
             </Link>
             <button
               type="button"
