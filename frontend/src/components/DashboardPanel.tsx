@@ -42,10 +42,10 @@ const DOMAIN_LABELS: Record<DomainName, string> = {
 };
 
 function KpiIcon({ aggregation }: { aggregation: string }) {
-  if (aggregation === "count") return <Hash className="h-4 w-4 text-[#315EFB]" />;
-  if (aggregation === "distinct_count") return <Layers className="h-4 w-4 text-[#2878A8]" />;
+  if (aggregation === "count") return <Hash className="h-4 w-4 text-[#667085]" />;
+  if (aggregation === "distinct_count") return <Layers className="h-4 w-4 text-[#667085]" />;
   if (aggregation === "avg") return <TrendingUp className="h-4 w-4 text-[#16845B]" />;
-  return <Sigma className="h-4 w-4 text-[#315EFB]" />;
+  return <Sigma className="h-4 w-4 text-[#667085]" />;
 }
 
 export function DashboardPanel({
@@ -234,7 +234,7 @@ export function DashboardPanel({
           type="button"
           disabled={busy}
           onClick={() => void handleGenerate()}
-          className="rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className="rounded-[8px] bg-[#667085] hover:bg-[#475467] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
         >
           {busy ? "Generating..." : "Generate dashboard"}
         </button>
@@ -265,13 +265,13 @@ export function DashboardPanel({
                   type="text"
                   value={titleDraft}
                   onChange={(e) => setTitleDraft(e.target.value)}
-                  className="rounded-[6px] border border-[#315EFB] px-2.5 py-1 text-sm font-semibold"
+                  className="rounded-[6px] border border-[#667085] px-2.5 py-1 text-sm font-semibold"
                   autoFocus
                 />
                 <button
                   type="submit"
                   disabled={busy}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] bg-[#315EFB] text-white"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] bg-[#667085] text-white"
                   aria-label="Save dashboard title"
                 >
                   <Check className="h-3.5 w-3.5" />
@@ -302,7 +302,7 @@ export function DashboardPanel({
               </>
             )}
 
-            <span className="rounded-full bg-[#315EFB]/10 text-[#315EFB] px-2.5 py-0.5 text-xs font-medium">
+            <span className="rounded-full bg-[#667085]/10 text-[#667085] px-2.5 py-0.5 text-xs font-medium">
               {DOMAIN_LABELS[dashboard.domain as DomainName] ?? dashboard.domain} (
               {Math.round(dashboard.domain_confidence * 100)}%)
             </span>
@@ -360,7 +360,7 @@ export function DashboardPanel({
           <button
             type="button"
             onClick={onOpenPresentation}
-            className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-3.5 py-1.5 text-xs font-medium text-white"
+            className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#667085] hover:bg-[#475467] px-3.5 py-1.5 text-xs font-medium text-white"
           >
             <Presentation className="h-3.5 w-3.5" />
             <span>Presentation mode</span>
@@ -514,7 +514,7 @@ export function DashboardPanel({
                       dimension_filters: nextDim,
                     });
                   }}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#315EFB]/10 text-[#315EFB] px-2.5 py-0.5 text-[11px] font-medium"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#667085]/10 text-[#667085] px-2.5 py-0.5 text-[11px] font-medium"
                 >
                   <span>
                     {field}: {val}
@@ -545,7 +545,7 @@ export function DashboardPanel({
               <button
                 type="button"
                 onClick={() => setExpandedKpiId(expandedKpiId === kpi.id ? null : kpi.id)}
-                className="font-medium text-[#315EFB] hover:underline"
+                className="font-medium text-[#667085] hover:underline"
               >
                 {expandedKpiId === kpi.id ? "Hide formula" : "Formula & source"}
               </button>

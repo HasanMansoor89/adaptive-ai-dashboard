@@ -6,12 +6,12 @@
   --text-primary: #17202a;
   --text-secondary: #667085;
   --border-subtle: #e4e7ec;
-  --color-primary: #315efb;
-  --color-primary-hover: #244de0;
+  --color-primary: #667085;
+  --color-primary-hover: #475467;
   --color-success: #16845b;
   --color-warning: #b7791f;
   --color-danger: #c0392b;
-  --color-info: #2878a8;
+  --color-info: #667085;
 }
 
 @theme inline {

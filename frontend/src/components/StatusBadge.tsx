@@ -18,12 +18,12 @@ const STATUS_MAP: Record<string, StatusStyle> = {
   },
   queued: {
     label: "Queued",
-    classes: "bg-[#2878A8]/10 text-[#2878A8] border-[#2878A8]/25",
+    classes: "bg-[#667085]/10 text-[#667085] border-[#667085]/25",
     icon: <Clock className="h-3.5 w-3.5" />,
   },
   processing: {
     label: "Processing",
-    classes: "bg-[#2878A8]/10 text-[#2878A8] border-[#2878A8]/25",
+    classes: "bg-[#667085]/10 text-[#667085] border-[#667085]/25",
     icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />,
   },
   needs_review: {

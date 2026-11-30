@@ -66,7 +66,7 @@ function ResetPasswordContent() {
           <div className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#17202A]">
             <span
               aria-hidden="true"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#315EFB] text-white"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#667085] text-white"
             >
               <BarChart2 className="h-4 w-4" />
             </span>
@@ -91,7 +91,7 @@ function ResetPasswordContent() {
             </div>
             <Link
               href="/login"
-              className="w-full inline-flex items-center justify-center rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2.5 text-sm font-medium text-white"
+              className="w-full inline-flex items-center justify-center rounded-[8px] bg-[#667085] hover:bg-[#475467] px-4 py-2.5 text-sm font-medium text-white"
             >
               Sign in with new password
             </Link>
@@ -146,7 +146,7 @@ function ResetPasswordContent() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+              className="w-full rounded-[8px] bg-[#667085] hover:bg-[#475467] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
             >
               {submitting ? "Updating password..." : "Update password"}
             </button>

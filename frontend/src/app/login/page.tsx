@@ -1,9 +1,11 @@
 "use client";
 
 import { ArrowLeft, BarChart2, KeyRound, Lock, ShieldCheck } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import chameleonLogo from "@/app/chameleonlogo.png";
 import { PasswordInput } from "@/components/PasswordInput";
 import { ApiError, api } from "@/lib/api";
 
@@ -98,14 +100,19 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-[#F7F8FA] p-4">
       <div className="w-full max-w-md surface-card p-6 md:p-8 space-y-6">
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#17202A]">
+          <div className="inline-flex items-center gap-2.5">
             <span
               aria-hidden="true"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#315EFB] text-white"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#667085] text-white"
             >
               <BarChart2 className="h-4 w-4" />
             </span>
-            <span>Adaptive AI Dashboard</span>
+            <Image
+              src={chameleonLogo}
+              alt="Adaptive AI Dashboard"
+              priority
+              className="h-12 w-auto"
+            />
           </div>
           <h1 className="text-2xl font-semibold text-[#17202A] tracking-tight">
             {mode === "login"
@@ -157,7 +164,7 @@ export default function LoginPage() {
               setResetMessage(null);
               setDevResetUrl(null);
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#315EFB] hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#667085] hover:underline"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Sign in</span>
@@ -214,7 +221,7 @@ export default function LoginPage() {
                       setResetMessage(null);
                       setDevResetUrl(null);
                     }}
-                    className="text-xs font-medium text-[#315EFB] hover:underline"
+                    className="text-xs font-medium text-[#667085] hover:underline"
                   >
                     Forgot password?
                   </button>
@@ -254,7 +261,7 @@ export default function LoginPage() {
                   </p>
                   <Link
                     href={devResetUrl.replace(/^https?:\/\/[^/]+/, "")}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#315EFB] hover:underline break-all"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#667085] hover:underline break-all"
                   >
                     <KeyRound className="h-3.5 w-3.5 shrink-0" />
                     <span>Open password reset page →</span>
@@ -267,7 +274,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 transition-colors"
+            className="w-full rounded-[8px] bg-[#667085] hover:bg-[#475467] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 transition-colors"
           >
             {submitting
               ? mode === "login"
@@ -289,7 +296,7 @@ export default function LoginPage() {
             <span>Uploaded files are stored privately to your workspace.</span>
           </p>
           <p className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#315EFB]" />
+            <ShieldCheck className="h-3.5 w-3.5 text-[#667085]" />
             <span>Every calculation is deterministic and traceable to source rows.</span>
           </p>
         </div>

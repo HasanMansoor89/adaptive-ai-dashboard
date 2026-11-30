@@ -11,7 +11,7 @@ interface ChartCardProps {
   onRemove?: (chartId: string) => void;
 }
 
-const PALETTE = ["#315EFB", "#16845B", "#2878A8", "#B7791F", "#667085", "#17202A"];
+const PALETTE = ["#475467", "#16845B", "#667085", "#B7791F", "#344054", "#17202A"];
 
 const SWITCHABLE_TYPES: ChartType[] = [
   "bar",
@@ -287,7 +287,7 @@ function StackedBarVisualization({ chart }: { chart: ChartResult }) {
           <span className="font-medium text-[#17202A]">
             {hoveredSegment.label} — {hoveredSegment.series}:
           </span>
-          <span className="font-semibold text-[#315EFB]">
+          <span className="font-semibold text-[#667085]">
             {hoveredSegment.value.toLocaleString()}
           </span>
         </div>
@@ -474,7 +474,7 @@ function LineVisualization({ chart }: { chart: ChartResult }) {
   });
 
   const polyline = coords.map((c) => `${c.x},${c.y}`).join(" ");
-  const strokeColor = chart.chart_type === "burndown" ? "#16845B" : "#315EFB";
+  const strokeColor = chart.chart_type === "burndown" ? "#16845B" : "#667085";
   const showArea = chart.chart_type === "area" || chart.chart_type === "burndown";
   const areaPoints =
     coords.length > 1
@@ -554,7 +554,7 @@ function LineVisualization({ chart }: { chart: ChartResult }) {
         {activePoint && (
           <div className="mt-1 inline-flex items-center gap-2 rounded-[6px] border border-[#E4E7EC] bg-[#F7F8FA] px-2.5 py-1 text-[11px] tabular-nums">
             <span className="font-medium text-[#17202A]">{activePoint.pt.label}:</span>
-            <span className="font-semibold text-[#315EFB]">
+            <span className="font-semibold text-[#667085]">
               {activePoint.pt.value.toLocaleString()}
             </span>
           </div>

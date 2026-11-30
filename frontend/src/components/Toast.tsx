@@ -15,7 +15,7 @@ interface ToastStackProps {
 
 const TONE_CLASSES: Record<ToastItem["tone"], string> = {
   success: "border-[#16845B]/30 bg-[#FFFFFF] text-[#17202A]",
-  info: "border-[#2878A8]/30 bg-[#FFFFFF] text-[#17202A]",
+  info: "border-[#667085]/30 bg-[#FFFFFF] text-[#17202A]",
   warning: "border-[#B7791F]/30 bg-[#FFFFFF] text-[#17202A]",
   error: "border-[#C0392B]/40 bg-[#FFFFFF] text-[#C0392B]",
 };
@@ -24,7 +24,7 @@ function ToneIcon({ tone }: { tone: ToastItem["tone"] }) {
   if (tone === "success") return <CheckCircle2 className="h-4 w-4 text-[#16845B] shrink-0" />;
   if (tone === "warning") return <AlertTriangle className="h-4 w-4 text-[#B7791F] shrink-0" />;
   if (tone === "error") return <XCircle className="h-4 w-4 text-[#C0392B] shrink-0" />;
-  return <Info className="h-4 w-4 text-[#2878A8] shrink-0" />;
+  return <Info className="h-4 w-4 text-[#667085] shrink-0" />;
 }
 
 export function ToastStack({ toasts, onDismiss }: ToastStackProps) {

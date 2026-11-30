@@ -263,7 +263,7 @@ export function ReportsExportsPanel({
                     type="button"
                     disabled={busy}
                     onClick={() => void handleGenerateExcel()}
-                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#667085] hover:bg-[#475467] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
                   >
                     <FileSpreadsheet className="h-3.5 w-3.5" />
                     <span>{busy ? "Generating..." : "Generate .xlsx"}</span>
@@ -302,7 +302,7 @@ export function ReportsExportsPanel({
 
         <section className="surface-card p-5 space-y-4">
           <div className="flex items-start gap-2.5">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#315EFB]/10 text-[#315EFB]">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#667085]/10 text-[#667085]">
               <FileText className="h-4 w-4" />
             </span>
             <div>
@@ -382,7 +382,7 @@ export function ReportsExportsPanel({
                   type="button"
                   disabled={busy || sections.length === 0}
                   onClick={() => void handleGeneratePdf()}
-                  className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#667085] hover:bg-[#475467] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
                 >
                   <FileText className="h-3.5 w-3.5" />
                   <span>{busy ? "Generating..." : "Generate .pdf report"}</span>
@@ -511,7 +511,7 @@ export function ReportsExportsPanel({
                         {href && (
                           <a
                             href={href}
-                            className="inline-flex items-center gap-1 font-medium text-[#315EFB] hover:underline"
+                            className="inline-flex items-center gap-1 font-medium text-[#667085] hover:underline"
                           >
                             <Download className="h-3.5 w-3.5" />
                             <span>Download</span>

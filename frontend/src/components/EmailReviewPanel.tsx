@@ -151,7 +151,7 @@ export function EmailReviewPanel({
     <section className="surface-card p-5 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#E4E7EC] pb-4">
         <div className="flex items-start gap-2.5">
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#315EFB]/10 text-[#315EFB]">
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#667085]/10 text-[#667085]">
             <Mail className="h-4 w-4" />
           </span>
           <div>
@@ -190,7 +190,7 @@ export function EmailReviewPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => void handleConnectGmail()}
-                className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-3.5 py-1.5 text-xs font-medium text-white"
+                className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#667085] hover:bg-[#475467] px-3.5 py-1.5 text-xs font-medium text-white"
               >
                 <Mail className="h-3.5 w-3.5" />
                 <span>Connect Gmail</span>
@@ -311,7 +311,7 @@ export function EmailReviewPanel({
               type="button"
               disabled={busy || !gmailStatus?.connected}
               onClick={() => void handlePrepareDraft()}
-              className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#667085] hover:bg-[#475467] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
             >
               <ShieldCheck className="h-3.5 w-3.5" />
               <span>
@@ -418,7 +418,7 @@ export function EmailReviewPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => void handleConfirmSend()}
-                className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#667085] hover:bg-[#475467] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>{busy ? "Sending..." : "Send email now"}</span>

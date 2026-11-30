@@ -78,7 +78,7 @@ export function WorkflowStepper({
           onClick={() => onNavigate(step.id)}
           className={`text-left rounded-[10px] border px-3 py-2.5 transition-colors flex items-start gap-2.5 ${
             step.active
-              ? "border-[#315EFB] bg-[#315EFB]/5"
+              ? "border-[#667085] bg-[#667085]/5"
               : step.done
                 ? "border-[#16845B]/30 bg-[#FFFFFF] hover:border-[#16845B]/60"
                 : "border-[#E4E7EC] bg-[#FFFFFF] hover:border-[#667085]/50"
@@ -90,7 +90,7 @@ export function WorkflowStepper({
               step.done
                 ? "bg-[#16845B] border-[#16845B] text-white"
                 : step.active
-                  ? "bg-[#315EFB] border-[#315EFB] text-white"
+                  ? "bg-[#667085] border-[#667085] text-white"
                   : "bg-[#F7F8FA] border-[#E4E7EC] text-[#667085]"
             }`}
           >

@@ -230,7 +230,7 @@ function ExtractionReviewBody({
                   onClick={() => handleDatasetButtonClick(ds.id)}
                   className={`inline-flex items-center gap-2 rounded-[8px] border px-3 py-1.5 text-xs font-medium transition-colors ${
                     active
-                      ? "border-[#315EFB] bg-[#315EFB]/10 text-[#315EFB]"
+                      ? "border-[#667085] bg-[#667085]/10 text-[#667085]"
                       : "border-[#E4E7EC] bg-[#FFFFFF] text-[#17202A] hover:bg-[#F7F8FA]"
                   }`}
                 >
@@ -275,7 +275,7 @@ function ExtractionReviewBody({
                   type="button"
                   disabled={saving}
                   onClick={() => void applyPatch({ confirm_mappings: true })}
-                  className="rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                  className="rounded-[8px] bg-[#667085] hover:bg-[#475467] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
                 >
                   Confirm mappings
                 </button>
@@ -482,12 +482,12 @@ function ExtractionReviewBody({
                                                 value: e.target.value,
                                               })
                                             }
-                                            className="w-24 rounded border border-[#315EFB] px-1.5 py-0.5 text-xs bg-white"
+                                            className="w-24 rounded border border-[#667085] px-1.5 py-0.5 text-xs bg-white"
                                             autoFocus
                                           />
                                           <button
                                             type="submit"
-                                            className="text-[#315EFB] font-medium"
+                                            className="text-[#667085] font-medium"
                                           >
                                             Save
                                           </button>
@@ -548,7 +548,7 @@ function ExtractionReviewBody({
                       <button
                         type="button"
                         onClick={() => setRowLimit((n) => n + PAGE_SIZE)}
-                        className="rounded border border-[#E4E7EC] bg-white px-2 py-0.5 text-[11px] font-medium text-[#315EFB] hover:border-[#315EFB]"
+                        className="rounded border border-[#E4E7EC] bg-white px-2 py-0.5 text-[11px] font-medium text-[#667085] hover:border-[#667085]"
                       >
                         Load {Math.min(PAGE_SIZE, filteredRows.length - visibleRows.length)} more
                       </button>
@@ -580,7 +580,7 @@ function ExtractionReviewBody({
                 onClick={() => onChangeInspectorTab("mappings")}
                 className={`py-2.5 px-2 text-center border-b-2 ${
                   inspectorTab === "mappings"
-                    ? "border-[#315EFB] text-[#315EFB] bg-white"
+                    ? "border-[#667085] text-[#667085] bg-white"
                     : "border-transparent text-[#667085]"
                 }`}
               >
@@ -591,7 +591,7 @@ function ExtractionReviewBody({
                 onClick={() => onChangeInspectorTab("warnings")}
                 className={`py-2.5 px-2 text-center border-b-2 ${
                   inspectorTab === "warnings"
-                    ? "border-[#315EFB] text-[#315EFB] bg-white"
+                    ? "border-[#667085] text-[#667085] bg-white"
                     : "border-transparent text-[#667085]"
                 }`}
               >
@@ -602,7 +602,7 @@ function ExtractionReviewBody({
                 onClick={() => onChangeInspectorTab("history")}
                 className={`py-2.5 px-2 text-center border-b-2 ${
                   inspectorTab === "history"
-                    ? "border-[#315EFB] text-[#315EFB] bg-white"
+                    ? "border-[#667085] text-[#667085] bg-white"
                     : "border-transparent text-[#667085]"
                 }`}
               >
@@ -696,7 +696,7 @@ function ExtractionReviewBody({
                         <button
                           type="button"
                           onClick={() => setHighlightedIssueId(issue.id)}
-                          className="font-medium text-left text-[#17202A] hover:text-[#315EFB] truncate"
+                          className="font-medium text-left text-[#17202A] hover:text-[#667085] truncate"
                         >
                           {issue.source_location}
                         </button>
@@ -752,7 +752,7 @@ function ExtractionReviewBody({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1 font-medium text-[#17202A]">
-                          <History className="h-3 w-3 text-[#315EFB]" />
+                          <History className="h-3 w-3 text-[#667085]" />
                           <span>{t.action}</span>
                         </span>
                         <span className="text-[10px] text-[#667085] tabular-nums">

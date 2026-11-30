@@ -152,11 +152,11 @@ These are initial design proposals; validate with brand/product owner.
 | Primary text | `#17202A` | Main text |
 | Secondary text | `#667085` | Supporting labels |
 | Border | `#E4E7EC` | Dividers and card borders |
-| Primary action | `#315EFB` | Main CTA and active navigation |
+| Primary action | `#667085` (hover: `#475467`) | Main CTA, links, focus rings, and active navigation |
 | Success | `#16845B` | Completed states |
 | Warning | `#B7791F` | Data warnings |
 | Danger | `#C0392B` | Errors/destructive actions |
-| Info | `#2878A8` | Informational states |
+| Info | `#667085` | Informational states |
 
 Do not rely on color alone; pair status colors with icons and labels.
 

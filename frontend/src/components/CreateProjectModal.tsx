@@ -145,7 +145,7 @@ export function CreateProjectModal({
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] text-sm font-medium text-white disabled:opacity-50"
+              className="px-4 py-2 rounded-[8px] bg-[#667085] hover:bg-[#475467] text-sm font-medium text-white disabled:opacity-50"
             >
               {submitting ? "Creating..." : "Create project"}
             </button>

@@ -130,7 +130,7 @@ export function PresentationOverlay({
           <div className="w-full max-w-4xl space-y-6">
             {slide.kind === "title" && (
               <div className="space-y-4">
-                <span className="inline-block rounded-full bg-[#315EFB] px-3 py-1 text-xs font-medium">
+                <span className="inline-block rounded-full bg-[#667085] px-3 py-1 text-xs font-medium">
                   Domain: {dashboard.domain}
                 </span>
                 <h1 className="text-3xl md:text-5xl font-semibold tracking-tight">
@@ -222,7 +222,7 @@ export function PresentationOverlay({
                 onClick={() => setSlideIndex(idx)}
                 aria-label={`Go to slide ${idx + 1}`}
                 className={`h-2 rounded-full transition-all ${
-                  idx === currentIndex ? "w-5 bg-[#315EFB]" : "w-2 bg-white/30 hover:bg-white/50"
+                  idx === currentIndex ? "w-5 bg-[#667085]" : "w-2 bg-white/30 hover:bg-white/50"
                 }`}
               />
             ))}

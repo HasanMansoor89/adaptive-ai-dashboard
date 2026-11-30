@@ -33,7 +33,7 @@ export function AppShell({ user, onSignOut, children }: AppShellProps) {
             >
               <span
                 aria-hidden="true"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#315EFB] text-white"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#667085] text-white"
               >
                 <BarChart2 className="h-4 w-4" />
               </span>
@@ -57,7 +57,7 @@ export function AppShell({ user, onSignOut, children }: AppShellProps) {
           <nav aria-label="Primary navigation" className="p-3 space-y-1">
             <Link
               href="/"
-              className="flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-sm font-medium bg-[#315EFB]/10 text-[#315EFB]"
+              className="flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-sm font-medium bg-[#667085]/10 text-[#667085]"
             >
               <FolderKanban className="h-4 w-4" />
               <span>Workspace</span>
@@ -69,7 +69,7 @@ export function AppShell({ user, onSignOut, children }: AppShellProps) {
           <div className="flex items-center gap-2.5 min-w-0">
             <span
               aria-hidden="true"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#315EFB]/10 text-[#315EFB] text-xs font-semibold"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#667085]/10 text-[#667085] text-xs font-semibold"
             >
               {getInitials(user.full_name)}
             </span>

@@ -359,7 +359,7 @@ function ProjectDetailContent() {
             <button
               type="button"
               onClick={retryLoadProject}
-              className="rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-sm font-medium text-white"
+              className="rounded-[8px] bg-[#667085] hover:bg-[#475467] px-4 py-2 text-sm font-medium text-white"
             >
               Retry
             </button>
@@ -450,7 +450,7 @@ function ProjectDetailContent() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`px-3.5 py-1.5 rounded-[8px] text-sm font-medium tabular-nums transition-colors ${
                   activeTab === tab.id
-                    ? "bg-[#315EFB] text-white"
+                    ? "bg-[#667085] text-white"
                     : "text-[#667085] hover:text-[#17202A] bg-[#FFFFFF] border border-[#E4E7EC]"
                 }`}
               >
@@ -514,7 +514,7 @@ function ProjectDetailContent() {
                   onClick={() =>
                     setActiveTab(mappingsConfirmed ? "dashboard" : "review")
                   }
-                  className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#315EFB] hover:bg-[#244DE0] px-4 py-2 text-xs font-medium text-white shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#667085] hover:bg-[#475467] px-4 py-2 text-xs font-medium text-white shrink-0"
                 >
                   <span>
                     {mappingsConfirmed ? "Open Dashboard" : "Review extracted data"}
@@ -575,7 +575,7 @@ function ProjectDetailContent() {
           <section className="surface-card overflow-hidden">
             <div className="px-5 py-4 border-b border-[#E4E7EC] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <FileSpreadsheet className="h-4 w-4 text-[#315EFB]" />
+                <FileSpreadsheet className="h-4 w-4 text-[#667085]" />
                 <h2 className="text-base font-semibold text-[#17202A]">Uploaded source files</h2>
               </div>
               <span className="text-xs text-[#667085]">Originals preserved immutably</span>
@@ -642,7 +642,7 @@ function ProjectDetailContent() {
                               {href ? (
                                 <a
                                   href={href}
-                                  className="inline-flex items-center gap-1 text-xs font-medium text-[#315EFB] hover:underline"
+                                  className="inline-flex items-center gap-1 text-xs font-medium text-[#667085] hover:underline"
                                 >
                                   <Download className="h-3 w-3" />
                                   <span>Download</span>
