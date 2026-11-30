@@ -10,7 +10,7 @@ import xlrd
 from fastapi import HTTPException, UploadFile, status
 from pdfminer.pdfdocument import PDFPasswordIncorrect
 from PIL import Image, UnidentifiedImageError
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -22,7 +22,7 @@ from app.infra.vision import (
     UnconfiguredVisionAdapter,
     VisionExtractionAdapter,
 )
-from app.models.entities import Project, SourceFile
+from app.models.entities import Dashboard, Dataset, ExtractionRun, Project, SourceFile
 from app.schemas.files import BatchFileResult, FileOut
 from app.services.audit import record_audit_event
 from app.services.projects import get_owned_project_or_404
@@ -477,3 +477,53 @@ def reprocess_owned_file(
     queue.dispatch_committed()
     db.refresh(file_row)
     return to_file_out(file_row, storage, settings)
+
+
+def delete_owned_file(
+    db: Session,
+    *,
+    file_id: str,
+    owner_id: str,
+    storage: StorageAdapter,
+) -> None:
+    """Delete an uploaded source file, its derived datasets/runs, and private stored object."""
+    file_row = get_owned_file_or_404(db, file_id=file_id, owner_id=owner_id)
+    project = get_owned_project_or_404(db, project_id=file_row.project_id, owner_id=owner_id)
+    storage_key = file_row.storage_key
+    filename = file_row.original_filename
+
+    datasets = db.scalars(select(Dataset).where(Dataset.source_file_id == file_id)).all()
+    deleted_ds_ids = {ds.id for ds in datasets}
+
+    if deleted_ds_ids:
+        dashboards = db.scalars(select(Dashboard).where(Dashboard.project_id == project.id)).all()
+        for dash in dashboards:
+            remaining = [did for did in dash.dataset_ids_json if did not in deleted_ds_ids]
+            if not remaining:
+                db.delete(dash)
+            elif len(remaining) != len(dash.dataset_ids_json):
+                dash.dataset_ids_json = remaining
+                dash.updated_at = utc_now()
+
+    for ds in datasets:
+        db.delete(ds)
+    db.flush()
+
+    db.execute(delete(ExtractionRun).where(ExtractionRun.source_file_id == file_id))
+    db.delete(file_row)
+    project.updated_at = utc_now()
+
+    record_audit_event(
+        db,
+        actor_user_id=owner_id,
+        action="file.delete",
+        object_type="source_file",
+        object_id=file_id,
+        metadata={"project_id": project.id, "filename": filename[:120]},
+    )
+    db.commit()
+
+    try:
+        storage.delete(storage_key)
+    except Exception:
+        pass

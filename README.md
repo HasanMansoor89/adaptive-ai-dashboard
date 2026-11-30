@@ -31,8 +31,8 @@ Built strictly from:
 ## 2. What Is Already Built (Implemented & Verified)
 
 ### Phase 0 — Foundation, Security & Queue Infrastructure
-- **Authentication & Project Workspace (`FR-01`):** User registration, login, logout, session cookies + Bearer tokens (`PBKDF2-SHA256`), project CRUD/archiving, and strict server-side ownership checks.
-- **File Validation & Private Storage (`FR-02`):** Batch upload (up to 10 files/batch, 10 MB/file, 50 files/project, 30 uploads/min rate limit) validating extension, MIME type, magic bytes/signatures, zip-bomb/pixel-bomb limits, page/sheet limits, and encrypted-file rejection. Originals are stored privately with short-lived HMAC-signed download URLs.
+- **Authentication & Project Workspace (`FR-01`):** User registration, login, logout, password reset (`POST /api/v1/auth/forgot-password` & `/reset-password` with SHA-256 hashed 15-minute single-use tokens), session cookies + Bearer tokens (`PBKDF2-SHA256`), project CRUD/archiving/deletion with confirmation, and strict server-side ownership checks.
+- **File Validation & Private Storage (`FR-02`):** Batch upload (up to 10 files/batch, 10 MB/file, 50 files/project, 30 uploads/min rate limit) validating extension, MIME type, magic bytes/signatures, zip-bomb/pixel-bomb limits, page/sheet limits, and encrypted-file rejection. Originals are stored privately with short-lived HMAC-signed download URLs and can be deleted cleanly with confirmation (`DELETE /api/v1/files/{fileId}`).
 - **Redis Worker Queue:** `RedisJobQueueAdapter` (`RPUSH`/`BLPOP` on `aad:jobs`) with DB-backed `JobRecord` tracking, idempotency keys, `/api/v1/jobs/{jobId}` status polling, and standalone `app.worker` process (plus `LocalJobQueueAdapter` for isolated tests).
 - **Audit Logging (`FR-11` backend):** Records auth, project, upload, extraction, mapping, dashboard, export, report, OAuth, and email events in `audit_events` without logging raw file data or secrets.
 
@@ -67,6 +67,7 @@ Built strictly from:
 ### A. External Credentials & Live Integration Activation
 - [ ] **OCR / Multimodal Vision API Key:** Add `GEMINI_API_KEY` in `backend/.env` and test live table extraction on real scanned PDFs, screenshots, and whiteboard photos (currently verified with `httpx.MockTransport`; unconfigured key saves images safely as `needs_review`).
 - [ ] **Google Cloud OAuth Credentials:** Create a Google Cloud OAuth 2.0 Web Client with redirect URI `http://localhost:8000/api/v1/integrations/gmail/callback`, add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to `backend/.env`, and run an end-to-end live Gmail send test.
+- [ ] **Transactional SMTP for Password Reset Emails:** Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and `SMTP_USE_TLS` in `backend/.env` to deliver real password-reset links by email in production (local `development`/`test` mode surfaces a preview reset link on screen when SMTP is unset).
 - [ ] **Optional LLM Adapter for Natural-Language Summaries:** Implement an `LLM` implementation of `AIAdapter` alongside `DeterministicAIAdapter` if richer narrative summaries are desired (keeping deterministic numeric calculations).
 
 ### B. Remaining `P1` / Post-MVP Product Features
@@ -96,18 +97,18 @@ adaptive-ai-spec-files/
 │   │   ├── main.py                # FastAPI app + /healthz
 │   │   ├── worker.py              # Redis BLPOP background worker
 │   │   ├── core/                  # Config (pydantic-settings), PBKDF2, HMAC & Fernet security
-│   │   ├── infra/                 # DB, LocalPrivateStorage, Redis/Local JobQueue, AI, Vision, Gmail
+│   │   ├── infra/                 # DB, LocalPrivateStorage, Redis/Local JobQueue, AI, Vision, Gmail, SMTP mailer
 │   │   ├── models/                # SQLAlchemy ORM entities
 │   │   ├── schemas/               # Pydantic v2 request/response contracts
 │   │   ├── services/              # auth, projects, files, extraction, data_quality, datasets,
 │   │   │                          # analytics, dashboard, exports, reports, email, audit
 │   │   └── api/v1/                # Versioned REST endpoints under /api/v1
-│   └── tests/                     # Pytest suite (20 tests)
+│   └── tests/                     # Pytest suite (23 tests)
 └── frontend/
     └── src/
-        ├── app/                   # Next.js App Router (/login, /, /projects/[projectId])
-        ├── components/            # AppShell, FileDropzone, ExtractionReviewPanel, DashboardPanel,
-        │                          # ChartCard, PresentationOverlay, ReportsExportsPanel, EmailReviewPanel
+        ├── app/                   # Next.js App Router (/login, /reset-password, /, /projects/[projectId])
+        ├── components/            # AppShell, ConfirmDeleteModal, FileDropzone, ExtractionReviewPanel,
+        │                          # DashboardPanel, ChartCard, PresentationOverlay, ReportsExportsPanel, EmailReviewPanel
         └── lib/                   # Strict TypeScript models and typed API client
 ```
 

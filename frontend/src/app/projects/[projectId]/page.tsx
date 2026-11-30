@@ -6,11 +6,13 @@ import {
   Download,
   FileSpreadsheet,
   RefreshCw,
+  Trash2,
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import { DashboardPanel } from "@/components/DashboardPanel";
 import { ExtractionReviewPanel } from "@/components/ExtractionReviewPanel";
 import { FileDropzone } from "@/components/FileDropzone";
@@ -85,6 +87,11 @@ function ProjectDetailContent() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [batchResults, setBatchResults] = useState<BatchFileResult[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<
+    { kind: "project" } | { kind: "file"; file: SourceFile } | null
+  >(null);
+  const [deletingTarget, setDeletingTarget] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -183,6 +190,59 @@ function ProjectDetailContent() {
       const msg = err instanceof Error ? err.message : "Failed to queue file reprocessing.";
       setUploadError(msg);
       pushToast("error", msg);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget || !project) return;
+    setDeletingTarget(true);
+    setDeleteError(null);
+    try {
+      if (deleteTarget.kind === "project") {
+        await api.deleteProject(project.id);
+        setDeleteTarget(null);
+        router.push("/");
+        return;
+      }
+
+      const removedFile = deleteTarget.file;
+      await api.deleteFile(removedFile.id);
+      const [updatedProject, updatedFiles, updatedDatasets, updatedDash] = await Promise.all([
+        api.getProject(projectId),
+        api.listProjectFiles(projectId),
+        api.listProjectDatasets(projectId),
+        api.getLatestDashboard(projectId),
+      ]);
+      setProject(updatedProject);
+      setFiles(updatedFiles);
+      setDatasets(updatedDatasets);
+      setDashboard(updatedDash);
+
+      if (updatedDatasets.length === 0) {
+        setSelectedDataset(null);
+      } else if (!selectedDataset || !updatedDatasets.some((d) => d.id === selectedDataset.id)) {
+        setLoadingDatasetDetail(true);
+        try {
+          const detail = await api.getDataset(updatedDatasets[0].id);
+          setSelectedDataset(detail);
+        } finally {
+          setLoadingDatasetDetail(false);
+        }
+      }
+
+      setDeleteTarget(null);
+      pushToast("success", `File "${removedFile.original_filename}" deleted.`);
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : deleteTarget.kind === "project"
+            ? "Unable to delete project."
+            : "Unable to delete file.";
+      setDeleteError(msg);
+      pushToast("error", msg);
+    } finally {
+      setDeletingTarget(false);
     }
   }
 
@@ -306,7 +366,7 @@ function ProjectDetailContent() {
             <span className="text-[#17202A] font-medium truncate">{project.name}</span>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
             <div>
               <h1 className="text-2xl font-semibold text-[#17202A] tracking-tight">
                 {project.name}
@@ -315,9 +375,22 @@ function ProjectDetailContent() {
                 <p className="text-sm text-[#667085] mt-1">{project.description}</p>
               )}
             </div>
-            <p className="text-xs text-[#667085] tabular-nums">
-              Last updated {formatUtcToLocal(project.updated_at)}
-            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-xs text-[#667085] tabular-nums">
+                Last updated {formatUtcToLocal(project.updated_at)}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteError(null);
+                  setDeleteTarget({ kind: "project" });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#F5B7B1] bg-white hover:bg-[#FDEDEC] px-3 py-1.5 text-xs font-medium text-[#C0392B] transition-colors"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Delete project</span>
+              </button>
+            </div>
           </div>
 
           <WorkflowStepper
@@ -552,6 +625,18 @@ function ProjectDetailContent() {
                               ) : (
                                 <span className="text-xs text-[#667085]">—</span>
                               )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDeleteError(null);
+                                  setDeleteTarget({ kind: "file", file });
+                                }}
+                                aria-label={`Delete file ${file.original_filename}`}
+                                className="inline-flex items-center gap-1 text-xs font-medium text-[#C0392B] hover:underline"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                <span>Delete</span>
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -627,6 +712,32 @@ function ProjectDetailContent() {
           onClose={() => setPresentationOpen(false)}
         />
       )}
+
+      <ConfirmDeleteModal
+        open={deleteTarget !== null}
+        title={
+          deleteTarget?.kind === "project"
+            ? `Delete project "${project.name}"?`
+            : deleteTarget?.kind === "file"
+              ? `Delete file "${deleteTarget.file.original_filename}"?`
+              : "Confirm deletion"
+        }
+        description={
+          deleteTarget?.kind === "project"
+            ? "This permanently removes the project along with all uploaded files, normalized datasets, dashboards, and exports. This action cannot be undone."
+            : "This permanently removes the uploaded source file and any extracted datasets derived solely from it, and updates or removes dashboards that depended on it."
+        }
+        confirmLabel={deleteTarget?.kind === "project" ? "Delete project" : "Delete file"}
+        deleting={deletingTarget}
+        error={deleteError}
+        onCancel={() => {
+          if (!deletingTarget) {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }
+        }}
+        onConfirm={() => void handleConfirmDelete()}
+      />
 
       <ToastStack
         toasts={toasts}

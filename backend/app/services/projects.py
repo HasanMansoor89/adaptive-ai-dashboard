@@ -1,11 +1,21 @@
 from uuid import uuid4
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.security import utc_now
-from app.models.entities import Project, SourceFile
+from app.infra.storage import StorageAdapter
+from app.models.entities import (
+    Dashboard,
+    Dataset,
+    EmailDelivery,
+    ExportRecord,
+    ExtractionRun,
+    JobRecord,
+    Project,
+    SourceFile,
+)
 from app.schemas.projects import ProjectCreateRequest, ProjectOut, ProjectUpdateRequest
 from app.services.audit import record_audit_event
 
@@ -121,3 +131,47 @@ def update_project(
     db.commit()
     db.refresh(project)
     return get_project_detail(db, project_id=project.id, owner_id=owner_id)
+
+
+def delete_project(db: Session, *, project_id: str, owner_id: str, storage: StorageAdapter) -> None:
+    """Permanently delete an owned project, its DB metadata, and private stored files."""
+    project = get_owned_project_or_404(db, project_id=project_id, owner_id=owner_id)
+    project_name = project.name
+
+    file_keys = list(
+        db.scalars(select(SourceFile.storage_key).where(SourceFile.project_id == project.id)).all()
+    )
+    export_keys = list(
+        db.scalars(
+            select(ExportRecord.storage_key).where(ExportRecord.project_id == project.id)
+        ).all()
+    )
+
+    db.execute(delete(EmailDelivery).where(EmailDelivery.project_id == project.id))
+    db.execute(delete(ExportRecord).where(ExportRecord.project_id == project.id))
+    db.execute(delete(Dashboard).where(Dashboard.project_id == project.id))
+    db.execute(delete(JobRecord).where(JobRecord.project_id == project.id))
+
+    for ds in db.scalars(select(Dataset).where(Dataset.project_id == project.id)).all():
+        db.delete(ds)
+    db.flush()
+
+    db.execute(delete(ExtractionRun).where(ExtractionRun.project_id == project.id))
+    db.execute(delete(SourceFile).where(SourceFile.project_id == project.id))
+    db.delete(project)
+
+    record_audit_event(
+        db,
+        actor_user_id=owner_id,
+        action="project.delete",
+        object_type="project",
+        object_id=project_id,
+        metadata={"project_name": project_name},
+    )
+    db.commit()
+
+    for key in [*file_keys, *export_keys]:
+        try:
+            storage.delete(key)
+        except Exception:
+            pass

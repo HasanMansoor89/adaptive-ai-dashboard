@@ -1,11 +1,13 @@
 "use client";
 
-import { ArrowRight, FileSpreadsheet, FolderOpen, Plus, Search } from "lucide-react";
+import { ArrowRight, FileSpreadsheet, FolderOpen, Plus, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import { CreateProjectModal } from "@/components/CreateProjectModal";
+import { ToastStack, type ToastItem } from "@/components/Toast";
 import { ApiError, api, formatUtcToLocal } from "@/lib/api";
 import type { Project, ReportingContext, User } from "@/lib/types";
 
@@ -27,7 +29,19 @@ export default function WorkspacePage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
+  const [deletingProject, setDeletingProject] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [reloadTick, setReloadTick] = useState(0);
+
+  const pushToast = useCallback((tone: ToastItem["tone"], message: string) => {
+    const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, tone, message }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4500);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -80,6 +94,25 @@ export default function WorkspacePage() {
       setCreateError(err instanceof Error ? err.message : "Unable to create project.");
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function handleConfirmDeleteProject() {
+    if (!deleteTarget) return;
+    setDeletingProject(true);
+    setDeleteError(null);
+    const removed = deleteTarget;
+    try {
+      await api.deleteProject(removed.id);
+      setProjects((prev) => prev.filter((p) => p.id !== removed.id));
+      setDeleteTarget(null);
+      pushToast("success", `Project "${removed.name}" deleted.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unable to delete project.";
+      setDeleteError(msg);
+      pushToast("error", msg);
+    } finally {
+      setDeletingProject(false);
     }
   }
 
@@ -203,12 +236,14 @@ export default function WorkspacePage() {
         ) : (
           <section aria-label="Projects" className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {filteredProjects.map((project) => (
-              <Link
+              <div
                 key={project.id}
-                href={`/projects/${project.id}`}
                 className="group surface-card hover:border-[#315EFB] p-5 flex flex-col justify-between gap-4 transition-all"
               >
-                <div className="space-y-2">
+                <Link
+                  href={`/projects/${project.id}`}
+                  className="block space-y-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#315EFB] rounded-[6px]"
+                >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#F7F8FA] border border-[#E4E7EC] text-[#315EFB]">
@@ -228,18 +263,35 @@ export default function WorkspacePage() {
                   {project.description && (
                     <p className="text-sm text-[#667085] line-clamp-2">{project.description}</p>
                   )}
-                </div>
+                </Link>
 
-                <div className="pt-3 border-t border-[#E4E7EC] flex items-center justify-between text-xs text-[#667085]">
+                <div className="pt-3 border-t border-[#E4E7EC] flex items-center justify-between gap-2 text-xs text-[#667085]">
                   <span className="tabular-nums font-medium text-[#17202A]">
                     {project.file_count} {project.file_count === 1 ? "file" : "files"}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 tabular-nums">
-                    <span>Updated {formatUtcToLocal(project.updated_at)}</span>
-                    <ArrowRight className="h-3.5 w-3.5 text-[#667085] group-hover:text-[#315EFB] transition-colors" />
-                  </span>
+                  <div className="inline-flex items-center gap-3">
+                    <Link
+                      href={`/projects/${project.id}`}
+                      className="inline-flex items-center gap-1 tabular-nums hover:text-[#315EFB] transition-colors"
+                    >
+                      <span>Updated {formatUtcToLocal(project.updated_at)}</span>
+                      <ArrowRight className="h-3.5 w-3.5 text-[#667085] group-hover:text-[#315EFB] transition-colors" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeleteTarget(project);
+                      }}
+                      aria-label={`Delete project ${project.name}`}
+                      className="inline-flex items-center gap-1 rounded-[6px] border border-[#E4E7EC] px-2 py-1 text-xs font-medium text-[#667085] hover:text-[#C0392B] hover:border-[#F5B7B1] hover:bg-[#FDEDEC] transition-colors"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
                 </div>
-              </Link>
+              </div>
             ))}
           </section>
         )}
@@ -251,6 +303,27 @@ export default function WorkspacePage() {
         serverError={createError}
         onClose={() => setModalOpen(false)}
         onSubmit={handleCreateProject}
+      />
+
+      <ConfirmDeleteModal
+        open={deleteTarget !== null}
+        title={deleteTarget ? `Delete project "${deleteTarget.name}"?` : "Delete project?"}
+        description="This permanently removes the project along with its uploaded files, normalized datasets, dashboards, exports, and audit-linked deliverables. This action cannot be undone."
+        confirmLabel="Delete project"
+        deleting={deletingProject}
+        error={deleteError}
+        onCancel={() => {
+          if (!deletingProject) {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }
+        }}
+        onConfirm={() => void handleConfirmDeleteProject()}
+      />
+
+      <ToastStack
+        toasts={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
       />
     </AppShell>
   );

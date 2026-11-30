@@ -45,9 +45,22 @@ class Settings(BaseSettings):
     google_redirect_uri: str = "http://localhost:8000/api/v1/integrations/gmail/callback"
     max_email_attachment_bytes: int = 20 * 1024 * 1024  # 20 MB raw limit
 
+    # Transactional SMTP (Password Reset)
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = ""
+    smtp_use_tls: bool = True
+    password_reset_ttl_seconds: int = 900  # 15 minutes
+
     @property
     def gmail_oauth_configured(self) -> bool:
         return bool(self.google_client_id.strip() and self.google_client_secret.strip())
+
+    @property
+    def smtp_configured(self) -> bool:
+        return bool(self.smtp_host.strip() and self.smtp_from_email.strip())
 
     # Upload & Quota Limits
     max_upload_bytes: int = 10 * 1024 * 1024  # 10 MB

@@ -13,6 +13,12 @@ export interface AuthResponse {
   token_type: string;
 }
 
+export interface ForgotPasswordResponse {
+  message: string;
+  delivery_mode: "smtp" | "dev_preview";
+  dev_reset_url: string | null;
+}
+
 export interface Project {
   id: string;
   owner_id: string;

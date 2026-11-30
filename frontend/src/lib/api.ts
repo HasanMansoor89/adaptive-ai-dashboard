@@ -11,6 +11,7 @@ import type {
   ExcelExportPreview,
   ExportRecord,
   FieldDataType,
+  ForgotPasswordResponse,
   GmailIntegrationStatus,
   Project,
   ReportSection,
@@ -107,6 +108,18 @@ export const api = {
   logout(): Promise<void> {
     return request<void>("/auth/logout", { method: "POST" });
   },
+  forgotPassword(email: string): Promise<ForgotPasswordResponse> {
+    return request<ForgotPasswordResponse>("/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  },
+  resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
+    return request<{ message: string }>("/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, new_password: newPassword }),
+    });
+  },
   me(): Promise<User> {
     return request<User>("/auth/me");
   },
@@ -126,12 +139,22 @@ export const api = {
   getProject(projectId: string): Promise<Project> {
     return request<Project>(`/projects/${encodeURIComponent(projectId)}`);
   },
+  deleteProject(projectId: string): Promise<void> {
+    return request<void>(`/projects/${encodeURIComponent(projectId)}`, {
+      method: "DELETE",
+    });
+  },
   listProjectFiles(projectId: string): Promise<SourceFile[]> {
     return request<SourceFile[]>(`/projects/${encodeURIComponent(projectId)}/files`);
   },
   reprocessFile(fileId: string): Promise<SourceFile> {
     return request<SourceFile>(`/files/${encodeURIComponent(fileId)}/reprocess`, {
       method: "POST",
+    });
+  },
+  deleteFile(fileId: string): Promise<void> {
+    return request<void>(`/files/${encodeURIComponent(fileId)}`, {
+      method: "DELETE",
     });
   },
   uploadProjectFiles(projectId: string, files: File[]): Promise<BatchUploadResponse> {

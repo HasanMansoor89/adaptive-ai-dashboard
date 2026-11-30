@@ -1,18 +1,21 @@
 "use client";
 
-import { BarChart2, Lock, ShieldCheck } from "lucide-react";
+import { ArrowLeft, BarChart2, KeyRound, Lock, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, api } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resetMessage, setResetMessage] = useState<string | null>(null);
+  const [devResetUrl, setDevResetUrl] = useState<string | null>(null);
 
   useEffect(() => {
     api
@@ -26,8 +29,33 @@ export default function LoginPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setResetMessage(null);
+    setDevResetUrl(null);
 
-    if (!email.trim() || !password) {
+    if (!email.trim()) {
+      setError("Email address is required.");
+      return;
+    }
+
+    if (mode === "forgot") {
+      setSubmitting(true);
+      try {
+        const res = await api.forgotPassword(email.trim());
+        setResetMessage(res.message);
+        setDevResetUrl(res.dev_reset_url);
+      } catch (err) {
+        setError(
+          err instanceof ApiError
+            ? err.message
+            : "Unable to reach the server. Check that the backend API is running."
+        );
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (!password) {
       setError("Email and password are required.");
       return;
     }
@@ -79,40 +107,61 @@ export default function LoginPage() {
             <span>Adaptive AI Dashboard</span>
           </div>
           <h1 className="text-2xl font-semibold text-[#17202A] tracking-tight">
-            {mode === "login" ? "Sign in to your workspace" : "Create your workspace account"}
+            {mode === "login"
+              ? "Sign in to your workspace"
+              : mode === "register"
+                ? "Create your workspace account"
+                : "Reset your password"}
           </h1>
           <p className="text-sm text-[#667085]">
-            Turn operational spreadsheets, PDFs, and table images into verified dashboards and
-            reports.
+            {mode === "forgot"
+              ? "Enter your account email and we will issue a single-use password reset link."
+              : "Turn operational spreadsheets, PDFs, and table images into verified dashboards and reports."}
           </p>
         </div>
 
-        <div className="grid grid-cols-2 rounded-[8px] bg-[#F7F8FA] p-1 border border-[#E4E7EC]">
+        {mode !== "forgot" ? (
+          <div className="grid grid-cols-2 rounded-[8px] bg-[#F7F8FA] p-1 border border-[#E4E7EC]">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login");
+                setError(null);
+              }}
+              className={`py-1.5 text-sm font-medium rounded-[6px] transition-colors ${
+                mode === "login" ? "bg-[#FFFFFF] text-[#17202A] shadow-xs" : "text-[#667085]"
+              }`}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("register");
+                setError(null);
+              }}
+              className={`py-1.5 text-sm font-medium rounded-[6px] transition-colors ${
+                mode === "register" ? "bg-[#FFFFFF] text-[#17202A] shadow-xs" : "text-[#667085]"
+              }`}
+            >
+              Create account
+            </button>
+          </div>
+        ) : (
           <button
             type="button"
             onClick={() => {
               setMode("login");
               setError(null);
+              setResetMessage(null);
+              setDevResetUrl(null);
             }}
-            className={`py-1.5 text-sm font-medium rounded-[6px] transition-colors ${
-              mode === "login" ? "bg-[#FFFFFF] text-[#17202A] shadow-xs" : "text-[#667085]"
-            }`}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#315EFB] hover:underline"
           >
-            Sign in
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back to Sign in</span>
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("register");
-              setError(null);
-            }}
-            className={`py-1.5 text-sm font-medium rounded-[6px] transition-colors ${
-              mode === "register" ? "bg-[#FFFFFF] text-[#17202A] shadow-xs" : "text-[#667085]"
-            }`}
-          >
-            Create account
-          </button>
-        </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === "register" && (
@@ -149,22 +198,40 @@ export default function LoginPage() {
             />
           </div>
 
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-[#17202A] mb-1">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete={mode === "login" ? "current-password" : "new-password"}
-              required
-              minLength={mode === "register" ? 8 : 1}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={mode === "register" ? "At least 8 characters" : "Enter your password"}
-              className="w-full rounded-[8px] border border-[#E4E7EC] px-3 py-2 text-sm bg-white"
-            />
-          </div>
+          {mode !== "forgot" && (
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="password" className="block text-sm font-medium text-[#17202A]">
+                  Password
+                </label>
+                {mode === "login" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("forgot");
+                      setError(null);
+                      setResetMessage(null);
+                      setDevResetUrl(null);
+                    }}
+                    className="text-xs font-medium text-[#315EFB] hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
+              <input
+                id="password"
+                type="password"
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                required
+                minLength={mode === "register" ? 8 : 1}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={mode === "register" ? "At least 8 characters" : "Enter your password"}
+                className="w-full rounded-[8px] border border-[#E4E7EC] px-3 py-2 text-sm bg-white"
+              />
+            </div>
+          )}
 
           {error && (
             <p
@@ -175,6 +242,29 @@ export default function LoginPage() {
             </p>
           )}
 
+          {resetMessage && (
+            <div
+              role="status"
+              className="rounded-[8px] border border-[#16845B]/30 bg-[#16845B]/10 px-3 py-2.5 text-xs text-[#17202A] space-y-2"
+            >
+              <p className="font-medium text-[#16845B]">{resetMessage}</p>
+              {devResetUrl && (
+                <div className="rounded bg-white border border-[#E4E7EC] p-2 space-y-1">
+                  <p className="text-[11px] font-semibold text-[#B7791F]">
+                    Local Dev Verification Link (SMTP not configured):
+                  </p>
+                  <Link
+                    href={devResetUrl.replace(/^https?:\/\/[^/]+/, "")}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#315EFB] hover:underline break-all"
+                  >
+                    <KeyRound className="h-3.5 w-3.5 shrink-0" />
+                    <span>Open password reset page →</span>
+                  </Link>
+                </div>
+              )}
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={submitting}
@@ -183,10 +273,14 @@ export default function LoginPage() {
             {submitting
               ? mode === "login"
                 ? "Signing in..."
-                : "Creating account..."
+                : mode === "register"
+                  ? "Creating account..."
+                  : "Requesting reset..."
               : mode === "login"
                 ? "Sign in"
-                : "Create account"}
+                : mode === "register"
+                  ? "Create account"
+                  : "Send reset link"}
           </button>
         </form>
 

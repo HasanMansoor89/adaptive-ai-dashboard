@@ -9,6 +9,7 @@ from app.infra.storage import StorageAdapter, sanitize_filename
 from app.models.entities import SourceFile, User
 from app.schemas.files import BatchUploadResponse, FileOut
 from app.services.files import (
+    delete_owned_file,
     get_owned_file_or_404,
     list_project_files,
     reprocess_owned_file,
@@ -91,6 +92,16 @@ def reprocess_file_endpoint(
         queue=queue,
         settings=settings,
     )
+
+
+@router.delete("/files/{file_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_file_endpoint(
+    file_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    storage: StorageAdapter = Depends(get_storage),
+) -> None:
+    delete_owned_file(db, file_id=file_id, owner_id=current_user.id, storage=storage)
 
 
 @router.get("/files/{file_id}/download")

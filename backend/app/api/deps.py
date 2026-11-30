@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.infra.db import get_db
 from app.infra.email import EmailProviderAdapter, GmailEmailProvider
+from app.infra.mailer import PasswordResetMailer, SmtpPasswordResetMailer
 from app.infra.queue import JobQueue, LocalJobQueueAdapter, RedisJobQueueAdapter
 from app.infra.storage import LocalPrivateStorageAdapter, StorageAdapter
 from app.models.entities import User
@@ -31,6 +32,21 @@ def get_email_provider(settings: Settings = Depends(get_settings)) -> EmailProvi
         client_id=settings.google_client_id,
         client_secret=settings.google_client_secret,
         redirect_uri=settings.google_redirect_uri,
+    )
+
+
+def get_password_reset_mailer(
+    settings: Settings = Depends(get_settings),
+) -> PasswordResetMailer | None:
+    if not settings.smtp_configured:
+        return None
+    return SmtpPasswordResetMailer(
+        host=settings.smtp_host,
+        port=settings.smtp_port,
+        username=settings.smtp_user,
+        password=settings.smtp_password,
+        from_email=settings.smtp_from_email,
+        use_tls=settings.smtp_use_tls,
     )
 
 
