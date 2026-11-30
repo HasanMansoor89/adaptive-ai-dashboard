@@ -103,6 +103,17 @@ function ProjectDetailContent() {
     }, 4500);
   }, []);
 
+  const reportRequestError = useCallback(
+    (err: unknown, context: string) => {
+      if (err instanceof ApiError && err.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      pushToast("error", `${context}: ${err instanceof Error ? err.message : "Request failed."}`);
+    },
+    [pushToast, router]
+  );
+
   useEffect(() => {
     let active = true;
     Promise.all([
@@ -133,6 +144,9 @@ function ProjectDetailContent() {
             .then((detail) => {
               if (active) setSelectedDataset(detail);
             })
+            .catch((err: unknown) => {
+              if (active) reportRequestError(err, "Unable to load extracted data");
+            })
             .finally(() => {
               if (active) setLoadingDatasetDetail(false);
             });
@@ -154,7 +168,7 @@ function ProjectDetailContent() {
     return () => {
       active = false;
     };
-  }, [projectId, router, reloadTick]);
+  }, [projectId, reportRequestError, router, reloadTick]);
 
   function retryLoadProject() {
     setLoading(true);
@@ -167,18 +181,26 @@ function ProjectDetailContent() {
   useEffect(() => {
     if (!hasPendingFiles) return;
     const timer = window.setInterval(() => {
-      void Promise.all([api.listProjectFiles(projectId), api.listProjectDatasets(projectId)]).then(
-        ([updatedFiles, updatedDatasets]) => {
+      void Promise.all([api.listProjectFiles(projectId), api.listProjectDatasets(projectId)])
+        .then(([updatedFiles, updatedDatasets]) => {
           setFiles(updatedFiles);
           setDatasets(updatedDatasets);
           if (updatedDatasets.length > 0 && !selectedDataset) {
-            void api.getDataset(updatedDatasets[0].id).then(setSelectedDataset);
+            void api
+              .getDataset(updatedDatasets[0].id)
+              .then(setSelectedDataset)
+              .catch((err: unknown) => {
+                reportRequestError(err, "Unable to load extracted data");
+              });
           }
-        }
-      );
+        })
+        .catch((err: unknown) => {
+          window.clearInterval(timer);
+          reportRequestError(err, "Unable to refresh extraction status");
+        });
     }, 1500);
     return () => window.clearInterval(timer);
-  }, [hasPendingFiles, projectId, selectedDataset]);
+  }, [hasPendingFiles, projectId, reportRequestError, selectedDataset]);
 
   async function handleReprocessFile(fileId: string) {
     setUploadError(null);
@@ -256,6 +278,8 @@ function ProjectDetailContent() {
     try {
       const detail = await api.getDataset(datasetId);
       setSelectedDataset(detail);
+    } catch (err) {
+      reportRequestError(err, "Unable to load selected dataset");
     } finally {
       setLoadingDatasetDetail(false);
     }
