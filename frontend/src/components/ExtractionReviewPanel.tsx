@@ -45,12 +45,72 @@ export function ExtractionReviewPanel({
   const [viewMode, setViewMode] = useState<"normalized" | "raw">("normalized");
   const [inspectorTab, setInspectorTab] = useState<"mappings" | "warnings" | "history">("mappings");
   const [inspectorOpen, setInspectorOpen] = useState(true);
+
+  if (datasets.length === 0) {
+    return (
+      <section className="surface-card p-8 text-center space-y-2">
+        <div className="mx-auto h-10 w-10 rounded-full bg-[#F7F8FA] border border-[#E4E7EC] flex items-center justify-center text-[#667085]">
+          <Table2 className="h-5 w-5" />
+        </div>
+        <h2 className="text-base font-semibold text-[#17202A]">No extracted tables yet</h2>
+        <p className="text-sm text-[#667085]">
+          Upload a spreadsheet, PDF, or table image in Files &amp; Data to inspect extracted tables
+          and quality flags.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <ExtractionReviewBody
+      key={selectedDataset?.id ?? "loading"}
+      datasets={datasets}
+      selectedDataset={selectedDataset}
+      loadingDetail={loadingDetail}
+      viewMode={viewMode}
+      inspectorTab={inspectorTab}
+      inspectorOpen={inspectorOpen}
+      onChangeViewMode={setViewMode}
+      onChangeInspectorTab={setInspectorTab}
+      onToggleInspector={() => setInspectorOpen((o) => !o)}
+      onSelectDataset={onSelectDataset}
+      onDatasetUpdated={onDatasetUpdated}
+    />
+  );
+}
+
+const PAGE_SIZE = 100;
+
+interface ExtractionReviewBodyProps extends ExtractionReviewPanelProps {
+  viewMode: "normalized" | "raw";
+  inspectorTab: "mappings" | "warnings" | "history";
+  inspectorOpen: boolean;
+  onChangeViewMode: (mode: "normalized" | "raw") => void;
+  onChangeInspectorTab: (tab: "mappings" | "warnings" | "history") => void;
+  onToggleInspector: () => void;
+}
+
+function ExtractionReviewBody({
+  datasets,
+  selectedDataset,
+  loadingDetail,
+  viewMode,
+  inspectorTab,
+  inspectorOpen,
+  onChangeViewMode,
+  onChangeInspectorTab,
+  onToggleInspector,
+  onSelectDataset,
+  onDatasetUpdated,
+}: ExtractionReviewBodyProps) {
   const [rowSearch, setRowSearch] = useState("");
   const [warningsOnly, setWarningsOnly] = useState(false);
+  const [rowLimit, setRowLimit] = useState(PAGE_SIZE);
 
   const [highlightedIssueId, setHighlightedIssueId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [canonicalDrafts, setCanonicalDrafts] = useState<Record<string, string>>({});
   const [editingCell, setEditingCell] = useState<{
     rowIndex: number;
     columnKey: string;
@@ -80,54 +140,69 @@ export function ExtractionReviewPanel({
     return map;
   }, [openIssues]);
 
-  const visibleRows = useMemo(() => {
+  const filteredRows = useMemo(() => {
     if (!selectedDataset) return [];
     const base =
       viewMode === "raw" ? selectedDataset.raw_rows : selectedDataset.normalized_rows;
     const q = rowSearch.trim().toLowerCase();
-    return base
-      .filter((row) => {
-        const rowIndex = Number(row._row_index ?? 0);
-        if (warningsOnly && !flaggedRowSet.has(rowIndex)) return false;
-        if (!q) return true;
-        return Object.entries(row).some(
-          ([key, val]) => !key.startsWith("_") && val !== null && String(val).toLowerCase().includes(q)
-        );
-      })
-      .slice(0, 100);
+    return base.filter((row) => {
+      const rowIndex = Number(row._row_index ?? 0);
+      if (warningsOnly && !flaggedRowSet.has(rowIndex)) return false;
+      if (!q) return true;
+      return Object.entries(row).some(
+        ([key, val]) => !key.startsWith("_") && val !== null && String(val).toLowerCase().includes(q)
+      );
+    });
   }, [selectedDataset, viewMode, rowSearch, warningsOnly, flaggedRowSet]);
 
-  if (datasets.length === 0) {
-    return (
-      <section className="surface-card p-8 text-center space-y-2">
-        <div className="mx-auto h-10 w-10 rounded-full bg-[#F7F8FA] border border-[#E4E7EC] flex items-center justify-center text-[#667085]">
-          <Table2 className="h-5 w-5" />
-        </div>
-        <h2 className="text-base font-semibold text-[#17202A]">No extracted tables yet</h2>
-        <p className="text-sm text-[#667085]">
-          Upload a spreadsheet, PDF, or table image in Files &amp; Data to inspect extracted tables
-          and quality flags.
-        </p>
-      </section>
-    );
-  }
+  const visibleRows = useMemo(
+    () => filteredRows.slice(0, rowLimit),
+    [filteredRows, rowLimit]
+  );
 
   const activeIssue: QualityIssue | undefined = selectedDataset?.quality_issues.find(
     (q) => q.id === highlightedIssueId
   );
 
-  async function applyPatch(body: Parameters<typeof api.patchDatasetMappings>[1]) {
-    if (!selectedDataset) return;
+  async function applyPatch(
+    body: Parameters<typeof api.patchDatasetMappings>[1]
+  ): Promise<boolean> {
+    if (!selectedDataset) return false;
     setSaving(true);
     setActionError(null);
     try {
       const updated = await api.patchDatasetMappings(selectedDataset.id, body);
       onDatasetUpdated(updated);
+      return true;
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to save changes.");
+      return false;
     } finally {
       setSaving(false);
     }
+  }
+
+  async function commitCanonicalRename(mappingId: string, originalValue: string) {
+    const draft = canonicalDrafts[mappingId];
+    if (draft === undefined) return;
+    const trimmed = draft.trim();
+    const clearDraft = () => {
+      setCanonicalDrafts((prev) => {
+        const next = { ...prev };
+        delete next[mappingId];
+        return next;
+      });
+    };
+
+    if (!trimmed || trimmed === originalValue) {
+      clearDraft();
+      return;
+    }
+    await applyPatch({
+      mappings: [{ mapping_id: mappingId, canonical_field: trimmed }],
+    });
+    // Always clear the draft afterward so a rejected value restores the saved server value.
+    clearDraft();
   }
 
   return (
@@ -197,7 +272,7 @@ export function ExtractionReviewPanel({
 
               <button
                 type="button"
-                onClick={() => setInspectorOpen((o) => !o)}
+                onClick={onToggleInspector}
                 className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E4E7EC] px-2.5 py-1.5 text-xs font-medium text-[#667085] hover:text-[#17202A]"
                 title={inspectorOpen ? "Hide inspector panel" : "Show inspector panel"}
               >
@@ -265,7 +340,7 @@ export function ExtractionReviewPanel({
                 <div className="inline-flex rounded-[8px] bg-[#F7F8FA] p-0.5 border border-[#E4E7EC]">
                   <button
                     type="button"
-                    onClick={() => setViewMode("normalized")}
+                    onClick={() => onChangeViewMode("normalized")}
                     className={`px-2.5 py-1 rounded-[6px] text-xs font-medium ${
                       viewMode === "normalized" ? "bg-white text-[#17202A] shadow-xs" : "text-[#667085]"
                     }`}
@@ -274,7 +349,7 @@ export function ExtractionReviewPanel({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setViewMode("raw")}
+                    onClick={() => onChangeViewMode("raw")}
                     className={`px-2.5 py-1 rounded-[6px] text-xs font-medium ${
                       viewMode === "raw" ? "bg-white text-[#17202A] shadow-xs" : "text-[#667085]"
                     }`}
@@ -381,7 +456,9 @@ export function ExtractionReviewPanel({
                                                   value: editingCell.value,
                                                 },
                                               ],
-                                            }).then(() => setEditingCell(null));
+                                            }).then((ok) => {
+                                              if (ok) setEditingCell(null);
+                                            });
                                           }}
                                           className="flex items-center gap-1"
                                         >
@@ -447,10 +524,33 @@ export function ExtractionReviewPanel({
                   </tbody>
                 </table>
               </div>
-              <div className="px-4 py-2 border-t border-[#E4E7EC] bg-[#F7F8FA] flex items-center justify-between text-[11px] text-[#667085] tabular-nums">
-                <span>
-                  Showing {visibleRows.length} of {selectedDataset.row_count} row(s)
-                </span>
+              <div className="px-4 py-2 border-t border-[#E4E7EC] bg-[#F7F8FA] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#667085] tabular-nums">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>
+                    Showing {visibleRows.length} of {filteredRows.length} matching row(s)
+                    {filteredRows.length !== selectedDataset.row_count
+                      ? ` (${selectedDataset.row_count} total)`
+                      : ""}
+                  </span>
+                  {visibleRows.length < filteredRows.length && (
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setRowLimit((n) => n + PAGE_SIZE)}
+                        className="rounded border border-[#E4E7EC] bg-white px-2 py-0.5 text-[11px] font-medium text-[#315EFB] hover:border-[#315EFB]"
+                      >
+                        Load {Math.min(PAGE_SIZE, filteredRows.length - visibleRows.length)} more
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRowLimit(filteredRows.length)}
+                        className="rounded border border-[#E4E7EC] bg-white px-2 py-0.5 text-[11px] font-medium text-[#17202A] hover:bg-[#F7F8FA]"
+                      >
+                        Show all ({filteredRows.length})
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <span>
                   {viewMode === "raw"
                     ? "Read-only original extracted cells"
@@ -466,7 +566,7 @@ export function ExtractionReviewPanel({
             <div className="grid grid-cols-3 border-b border-[#E4E7EC] bg-[#F7F8FA] text-xs font-medium">
               <button
                 type="button"
-                onClick={() => setInspectorTab("mappings")}
+                onClick={() => onChangeInspectorTab("mappings")}
                 className={`py-2.5 px-2 text-center border-b-2 ${
                   inspectorTab === "mappings"
                     ? "border-[#315EFB] text-[#315EFB] bg-white"
@@ -477,7 +577,7 @@ export function ExtractionReviewPanel({
               </button>
               <button
                 type="button"
-                onClick={() => setInspectorTab("warnings")}
+                onClick={() => onChangeInspectorTab("warnings")}
                 className={`py-2.5 px-2 text-center border-b-2 ${
                   inspectorTab === "warnings"
                     ? "border-[#315EFB] text-[#315EFB] bg-white"
@@ -488,7 +588,7 @@ export function ExtractionReviewPanel({
               </button>
               <button
                 type="button"
-                onClick={() => setInspectorTab("history")}
+                onClick={() => onChangeInspectorTab("history")}
                 className={`py-2.5 px-2 text-center border-b-2 ${
                   inspectorTab === "history"
                     ? "border-[#315EFB] text-[#315EFB] bg-white"
@@ -519,14 +619,23 @@ export function ExtractionReviewPanel({
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         type="text"
-                        defaultValue={m.canonical_field}
+                        value={canonicalDrafts[m.id] ?? m.canonical_field}
+                        disabled={saving}
                         aria-label={`Canonical field name for ${m.source_field}`}
-                        onBlur={(e) => {
-                          const val = e.target.value.trim();
-                          if (val && val !== m.canonical_field) {
-                            void applyPatch({
-                              mappings: [{ mapping_id: m.id, canonical_field: val }],
+                        onChange={(e) =>
+                          setCanonicalDrafts((prev) => ({ ...prev, [m.id]: e.target.value }))
+                        }
+                        onBlur={() => void commitCanonicalRename(m.id, m.canonical_field)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.currentTarget.blur();
+                          } else if (e.key === "Escape") {
+                            setCanonicalDrafts((prev) => {
+                              const next = { ...prev };
+                              delete next[m.id];
+                              return next;
                             });
+                            e.currentTarget.blur();
                           }
                         }}
                         className="rounded-[6px] border border-[#E4E7EC] px-2 py-1 text-xs bg-white"

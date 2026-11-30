@@ -261,7 +261,10 @@ async def upload_project_files(
     if not uploads:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Select at least one .csv or .xlsx file to upload.",
+            detail=(
+                "Select at least one supported file (CSV, XLSX, XLS, PDF, PNG, JPG, JPEG, or WEBP) "
+                "to upload."
+            ),
         )
     if len(uploads) > settings.max_files_per_batch:
         raise HTTPException(
@@ -360,6 +363,7 @@ async def upload_project_files(
                 storage=storage,
                 actor_user_id=user_id,
                 vision_adapter=build_vision_adapter(settings),
+                max_pdf_pages=settings.max_pdf_pages,
             )
             return {
                 "file_id": sf.id,
@@ -405,7 +409,7 @@ async def upload_project_files(
         )
 
     db.commit()
-    queue.dispatch_committed()
+    queue.dispatch_committed(db)
     return results
 
 
@@ -454,6 +458,7 @@ def reprocess_owned_file(
             storage=storage,
             actor_user_id=owner_id,
             vision_adapter=build_vision_adapter(settings),
+            max_pdf_pages=settings.max_pdf_pages,
         )
         return {
             "file_id": file_row.id,
@@ -474,7 +479,7 @@ def reprocess_owned_file(
         handler=_run_extract,
     )
     db.commit()
-    queue.dispatch_committed()
+    queue.dispatch_committed(db)
     db.refresh(file_row)
     return to_file_out(file_row, storage, settings)
 

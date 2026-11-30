@@ -13,6 +13,7 @@ from app.schemas.dashboards import (
     DashboardPatchRequest,
     DashboardQueryRequest,
     DashboardViewOut,
+    normalize_domain_name,
 )
 from app.services.analytics import (
     build_filter_facets,
@@ -35,15 +36,22 @@ def _collect_project_datasets(
             )
         return [ds]
 
-    datasets = db.scalars(
-        select(Dataset).where(Dataset.project_id == project_id).order_by(Dataset.created_at.asc())
-    ).all()
-    if not datasets:
+    datasets = list(
+        db.scalars(
+            select(Dataset)
+            .where(Dataset.project_id == project_id)
+            .order_by(Dataset.created_at.asc())
+        ).all()
+    )
+    eligible = [ds for ds in datasets if ds.mappings]
+    if not eligible:
+        eligible = datasets
+    if not eligible:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Upload and extract at least one spreadsheet before generating a dashboard.",
         )
-    return [datasets[0]]
+    return eligible
 
 
 def _build_dashboard_view(
@@ -130,18 +138,24 @@ def generate_project_dashboard(
 ) -> DashboardViewOut:
     project: Project = get_owned_project_or_404(db, project_id=project_id, owner_id=owner_id)
     datasets = _collect_project_datasets(db, project_id=project_id, dataset_id=request.dataset_id)
-    primary_ds = datasets[0]
 
-    canonical_cols = [m.canonical_field for m in primary_ds.mappings]
-    inferred_types: dict[str, AllowedFieldType] = {
-        m.canonical_field: m.data_type  # type: ignore[misc]
-        for m in primary_ds.mappings
-    }
+    canonical_cols: list[str] = []
+    seen_cols: set[str] = set()
+    inferred_types: dict[str, AllowedFieldType] = {}
+    for ds in datasets:
+        for m in ds.mappings:
+            if m.canonical_field not in seen_cols:
+                seen_cols.add(m.canonical_field)
+                canonical_cols.append(m.canonical_field)
+                inferred_types[m.canonical_field] = m.data_type  # type: ignore[assignment]
+
+    default_domain = normalize_domain_name(project.reporting_context)
+    preferred_domain = request.domain_override or default_domain
     schema_input = DatasetSchemaInput(
         columns=canonical_cols,
         inferred_types=inferred_types,
-        sample_count=primary_ds.row_count,
-        preferred_domain=request.domain_override,
+        sample_count=sum(d.row_count for d in datasets),
+        preferred_domain=preferred_domain,
     )
 
     adapter = ai_adapter or DeterministicAIAdapter()
@@ -276,6 +290,8 @@ def patch_dashboard(
                 target["measure"] = item.measure
             if item.aggregation is not None:
                 target["aggregation"] = item.aggregation
+            if item.stack_by is not None:
+                target["stack_by"] = item.stack_by
 
     dashboard.widgets_json = widgets
     dashboard.version += 1

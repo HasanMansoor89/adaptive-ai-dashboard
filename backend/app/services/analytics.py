@@ -22,6 +22,24 @@ def _format_number(val: float | None, unit: str) -> str:
     return f"{base} {unit}".strip() if unit else base
 
 
+def _aggregate_group(
+    count: int, nums: list[float], aggregation: str, measure: str | None
+) -> float | None:
+    if aggregation == "count" or not measure:
+        return float(count)
+    if not nums:
+        return None
+    if aggregation == "sum":
+        return round(sum(nums), 4)
+    if aggregation == "avg":
+        return round(sum(nums) / len(nums), 4)
+    if aggregation == "min":
+        return round(min(nums), 4)
+    if aggregation == "max":
+        return round(max(nums), 4)
+    return float(len(nums))
+
+
 def filter_active_rows(
     datasets: list[Dataset], query: DashboardQueryRequest
 ) -> tuple[list[dict[str, Any]], int]:
@@ -277,6 +295,130 @@ def compute_charts(
             )
             continue
 
+        if chart_type == "stacked_bar":
+            explicit_stack = spec.get("stack_by")
+            categorical_candidates = [
+                f
+                for f, t in field_types.items()
+                if f != dimension and t in {"status", "string", "boolean"}
+            ]
+            # Prefer explicit stack_by, then status fields, then other categorical fields
+            stack_field: str | None = (
+                explicit_stack
+                if isinstance(explicit_stack, str)
+                and explicit_stack != dimension
+                and explicit_stack in field_types
+                else next((f for f in status_fields if f != dimension), None)
+                or (categorical_candidates[0] if categorical_candidates else None)
+            )
+            stack_series_counts: dict[str, float] = defaultdict(float)
+            cell_counts: dict[tuple[str, str], int] = defaultdict(int)
+            cell_values: dict[tuple[str, str], list[float]] = defaultdict(list)
+
+            for r in rows:
+                dim_val = r.get(dimension)
+                dim_label = (
+                    str(dim_val) if dim_val is not None and str(dim_val) != "" else "(Missing)"
+                )
+                if stack_field:
+                    s_val = r.get(stack_field)
+                    s_label = (
+                        str(s_val) if s_val is not None and str(s_val) != "" else "(Missing)"
+                    )
+                else:
+                    s_label = measure or "count"
+                cell_counts[(dim_label, s_label)] += 1
+                if measure:
+                    num = parse_number(r.get(measure))
+                    if num is not None:
+                        cell_values[(dim_label, s_label)].append(num)
+
+            per_dim_breakdown: dict[str, dict[str, float]] = defaultdict(dict)
+            for (dim_label, s_label), cnt in cell_counts.items():
+                agg_val = _aggregate_group(
+                    cnt, cell_values.get((dim_label, s_label), []), aggregation, measure
+                )
+                if agg_val is None:
+                    continue
+                per_dim_breakdown[dim_label][s_label] = agg_val
+                stack_series_counts[s_label] += agg_val
+
+            ranked_series = [
+                k
+                for k, _ in sorted(
+                    stack_series_counts.items(), key=lambda kv: kv[1], reverse=True
+                )
+            ]
+            if len(ranked_series) > 6:
+                kept_series = ranked_series[:5]
+                series_keys = [*kept_series, "Other"]
+            else:
+                kept_series = ranked_series
+                series_keys = ranked_series
+
+            stacked_points: list[ChartPointOut] = []
+            for dim_label, raw_bd in per_dim_breakdown.items():
+                collapsed: dict[str, float] = {}
+                other_total = 0.0
+                for sk, v in raw_bd.items():
+                    if sk in kept_series:
+                        collapsed[sk] = round(collapsed.get(sk, 0.0) + v, 4)
+                    else:
+                        other_total += v
+                if len(ranked_series) > 6 and other_total != 0:
+                    collapsed["Other"] = round(other_total, 4)
+                total_val = round(sum(collapsed.values()), 4)
+                stacked_points.append(
+                    ChartPointOut(label=dim_label, value=total_val, breakdown=collapsed)
+                )
+
+            stacked_points.sort(key=lambda p: p.value, reverse=True)
+            if len(stacked_points) > 12:
+                top_pts = stacked_points[:11]
+                other_bd: dict[str, float] = defaultdict(float)
+                for p in stacked_points[11:]:
+                    for sk, v in p.breakdown.items():
+                        other_bd[sk] = round(other_bd[sk] + v, 4)
+                top_pts.append(
+                    ChartPointOut(
+                        label="Other",
+                        value=round(sum(other_bd.values()), 4),
+                        breakdown=dict(other_bd),
+                    )
+                )
+                stacked_points = top_pts
+
+            stacked_src_fields = [f for f in (dimension, stack_field, measure) if f]
+            if stacked_points:
+                top_pt = max(stacked_points, key=lambda p: p.value)
+                summary = (
+                    f"{len(stacked_points)} group(s) across {len(series_keys)} series; "
+                    f"highest total is '{top_pt.label}' at {top_pt.value:g}."
+                )
+                empty_reason = None
+            else:
+                summary = "No numeric values available for the selected measure."
+                empty_reason = "No numeric values available for the selected measure."
+
+            outputs.append(
+                ChartResultOut(
+                    id=str(spec["id"]),
+                    chart_type="stacked_bar",
+                    title=title,
+                    dimension=dimension,
+                    measure=measure,
+                    aggregation=aggregation,
+                    unit=unit,
+                    source_fields=stacked_src_fields,
+                    definition=definition,
+                    series=stacked_points,
+                    series_keys=series_keys,
+                    accessible_summary=summary,
+                    empty_reason=empty_reason,
+                )
+            )
+            continue
+
         grouped_values: dict[str, list[float]] = defaultdict(list)
         grouped_counts: dict[str, int] = defaultdict(int)
         for r in rows:
@@ -290,22 +432,9 @@ def compute_charts(
 
         points: list[ChartPointOut] = []
         for label, count in grouped_counts.items():
-            if aggregation == "count" or not measure:
-                val = float(count)
-            else:
-                nums = grouped_values.get(label, [])
-                if not nums:
-                    continue
-                if aggregation == "sum":
-                    val = round(sum(nums), 4)
-                elif aggregation == "avg":
-                    val = round(sum(nums) / len(nums), 4)
-                elif aggregation == "min":
-                    val = round(min(nums), 4)
-                elif aggregation == "max":
-                    val = round(max(nums), 4)
-                else:
-                    val = float(len(nums))
+            val = _aggregate_group(count, grouped_values.get(label, []), aggregation, measure)
+            if val is None:
+                continue
             points.append(ChartPointOut(label=label, value=val))
 
         is_ordered = chart_type in {"line", "area"}

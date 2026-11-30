@@ -1,8 +1,10 @@
 import json
 import logging
+from datetime import timedelta
 from typing import Any
 
 import redis
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
@@ -25,8 +27,10 @@ def execute_job(db: Session, storage: StorageAdapter, job_id: str) -> JobRecord 
     if job.status in {"completed", "processing"}:
         return job
 
+    now = utc_now()
     job.status = "processing"
-    job.started_at = utc_now()
+    job.dispatched_at = job.dispatched_at or now
+    job.started_at = now
     db.commit()
 
     try:
@@ -44,6 +48,7 @@ def execute_job(db: Session, storage: StorageAdapter, job_id: str) -> JobRecord 
                 storage=storage,
                 actor_user_id=job.user_id,
                 vision_adapter=build_vision_adapter(settings),
+                max_pdf_pages=settings.max_pdf_pages,
             )
             job.status = "completed"
             job.result_json = {
@@ -101,8 +106,36 @@ def process_next_job(
     return True
 
 
+def recover_undispatched_jobs(
+    session_factory: sessionmaker[Session],
+    storage: StorageAdapter,
+    *,
+    stale_after_seconds: int = 15,
+) -> int:
+    """Sweep queued outbox jobs that failed Redis dispatch or went stale and execute them."""
+    cutoff = utc_now() - timedelta(seconds=stale_after_seconds)
+    with session_factory() as db:
+        pending_ids = list(
+            db.scalars(
+                select(JobRecord.id)
+                .where(
+                    JobRecord.status == "queued",
+                    or_(JobRecord.dispatched_at.is_(None), JobRecord.created_at <= cutoff),
+                )
+                .order_by(JobRecord.created_at.asc())
+            ).all()
+        )
+    processed_count = 0
+    for job_id in pending_ids:
+        with session_factory() as db:
+            job = execute_job(db, storage, job_id)
+            if job is not None and job.status in {"completed", "failed"}:
+                processed_count += 1
+    return processed_count
+
+
 def run_worker() -> None:
-    """Run continuous Redis worker loop."""
+    """Run continuous Redis worker loop with outbox sweep recovery."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -124,14 +157,17 @@ def run_worker() -> None:
     )
 
     try:
+        recover_undispatched_jobs(SessionLocal, storage, stale_after_seconds=0)
         while True:
-            process_next_job(
+            handled = process_next_job(
                 client,
                 settings.redis_queue_key,
                 SessionLocal,
                 storage,
                 timeout_seconds=5,
             )
+            if not handled:
+                recover_undispatched_jobs(SessionLocal, storage, stale_after_seconds=15)
     except KeyboardInterrupt:
         logger.info("Worker shutting down cleanly.")
 

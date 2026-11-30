@@ -94,6 +94,7 @@ export interface DatasetSummary {
   row_count: number;
   mappings_confirmed: boolean;
   open_warnings_count: number;
+  mappings?: FieldMapping[];
   created_at: string;
   updated_at: string;
 }
@@ -149,6 +150,7 @@ export interface KpiResult {
 export interface ChartPoint {
   label: string;
   value: number;
+  breakdown?: Record<string, number>;
 }
 
 export interface ChartResult {
@@ -162,6 +164,7 @@ export interface ChartResult {
   source_fields: string[];
   definition: string;
   series: ChartPoint[];
+  series_keys?: string[];
   table_columns: string[];
   table_rows: Array<Record<string, unknown>>;
   accessible_summary: string;

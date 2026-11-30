@@ -1,10 +1,33 @@
-from typing import Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 from app.schemas.auth import UtcDatetime
 
-ReportingContext = Literal["project_management", "sales", "operations", "general"]
+_REPORTING_CONTEXT_ALIASES: dict[str, str] = {
+    "project_management": "project_management",
+    "software_pm": "project_management",
+    "sales": "sales",
+    "operations": "operations",
+    "general": "general",
+    "generic": "general",
+}
+
+
+def normalize_reporting_context(value: Any) -> Any:
+    """Normalize project/dashboard domain aliases to canonical ReportingContext literals."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        cleaned = value.strip().lower()
+        return _REPORTING_CONTEXT_ALIASES.get(cleaned, cleaned)
+    return value
+
+
+ReportingContext = Annotated[
+    Literal["project_management", "sales", "operations", "general"],
+    BeforeValidator(normalize_reporting_context),
+]
 
 
 class ProjectCreateRequest(BaseModel):

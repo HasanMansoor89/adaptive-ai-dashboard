@@ -295,6 +295,7 @@ function ProjectDetailContent() {
               ...d,
               mappings_confirmed: updated.mappings_confirmed,
               open_warnings_count: openCount,
+              mappings: updated.mappings,
               updated_at: updated.updated_at,
             }
           : d
@@ -691,6 +692,9 @@ function ProjectDetailContent() {
             onDashboardChanged={(dash) => {
               setDashboard(dash);
               pushToast("success", "Dashboard updated.");
+            }}
+            onDashboardFiltered={(dash) => {
+              setDashboard(dash);
             }}
             onOpenPresentation={() => setPresentationOpen(true)}
           />

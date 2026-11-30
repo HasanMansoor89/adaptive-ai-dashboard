@@ -51,6 +51,7 @@ def extract_source_file(
     storage: StorageAdapter,
     actor_user_id: str,
     vision_adapter: VisionExtractionAdapter | None = None,
+    max_pdf_pages: int | None = None,
 ) -> list[Dataset]:
     """Run deterministic/vision extraction, normalization, and quality checks on a SourceFile."""
     run = ExtractionRun(
@@ -82,7 +83,10 @@ def extract_source_file(
             sheets = parse_xls_bytes(raw_bytes)
         elif source_file.extension == ".pdf":
             sheets = parse_pdf_bytes(
-                raw_bytes, source_file.original_filename, vision_adapter=active_vision
+                raw_bytes,
+                source_file.original_filename,
+                vision_adapter=active_vision,
+                max_pdf_pages=max_pdf_pages,
             )
         elif source_file.extension in {".png", ".jpg", ".jpeg", ".webp"}:
             sheets = parse_image_bytes(
@@ -313,6 +317,7 @@ def list_project_datasets(
                 row_count=ds.row_count,
                 mappings_confirmed=ds.mappings_confirmed,
                 open_warnings_count=open_count,
+                mappings=[FieldMappingOut.model_validate(m) for m in ds.mappings],
                 created_at=ds.created_at,
                 updated_at=ds.updated_at,
             )

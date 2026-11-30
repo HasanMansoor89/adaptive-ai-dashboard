@@ -44,6 +44,7 @@ class DatasetSummaryOut(BaseModel):
     row_count: int
     mappings_confirmed: bool
     open_warnings_count: int
+    mappings: list[FieldMappingOut] = Field(default_factory=list)
     created_at: UtcDatetime
     updated_at: UtcDatetime
 

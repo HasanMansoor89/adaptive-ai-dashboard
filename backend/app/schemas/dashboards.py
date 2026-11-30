@@ -1,11 +1,34 @@
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 from app.infra.ai import AllowedAggregation, AllowedChartType
 from app.schemas.auth import UtcDatetime
 
-DomainName = Literal["software_pm", "sales", "operations", "generic"]
+_DOMAIN_ALIASES: dict[str, str] = {
+    "software_pm": "software_pm",
+    "project_management": "software_pm",
+    "sales": "sales",
+    "operations": "operations",
+    "generic": "generic",
+    "general": "generic",
+}
+
+
+def normalize_domain_name(value: Any) -> Any:
+    """Normalize project reporting_context / dashboard aliases to DomainName literals."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        cleaned = value.strip().lower()
+        return _DOMAIN_ALIASES.get(cleaned, cleaned)
+    return value
+
+
+DomainName = Annotated[
+    Literal["software_pm", "sales", "operations", "generic"],
+    BeforeValidator(normalize_domain_name),
+]
 
 
 class DashboardGenerateRequest(BaseModel):
@@ -28,6 +51,7 @@ class WidgetPatchItem(BaseModel):
     dimension: str | None = None
     measure: str | None = None
     aggregation: AllowedAggregation | None = None
+    stack_by: str | None = None
 
 
 class DashboardPatchRequest(BaseModel):
@@ -53,6 +77,7 @@ class KpiResultOut(BaseModel):
 class ChartPointOut(BaseModel):
     label: str
     value: float
+    breakdown: dict[str, float] = Field(default_factory=dict)
 
 
 class ChartResultOut(BaseModel):
@@ -66,6 +91,7 @@ class ChartResultOut(BaseModel):
     source_fields: list[str]
     definition: str
     series: list[ChartPointOut] = Field(default_factory=list)
+    series_keys: list[str] = Field(default_factory=list)
     table_columns: list[str] = Field(default_factory=list)
     table_rows: list[dict[str, Any]] = Field(default_factory=list)
     accessible_summary: str

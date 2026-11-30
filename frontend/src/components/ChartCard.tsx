@@ -15,6 +15,7 @@ const PALETTE = ["#315EFB", "#16845B", "#2878A8", "#B7791F", "#667085", "#17202A
 
 const SWITCHABLE_TYPES: ChartType[] = [
   "bar",
+  "stacked_bar",
   "donut",
   "pie",
   "line",
@@ -109,13 +110,27 @@ export function ChartCard({ chart, editable = true, onChangeType, onRemove }: Ch
               <thead className="bg-[#F7F8FA] border-b border-[#E4E7EC] text-[#667085]">
                 <tr>
                   <th className="py-2 px-3 font-medium">{chart.dimension ?? "Category"}</th>
-                  <th className="py-2 px-3 font-medium text-right">Value</th>
+                  {chart.chart_type === "stacked_bar" &&
+                    (chart.series_keys ?? []).map((sk) => (
+                      <th key={sk} className="py-2 px-3 font-medium text-right whitespace-nowrap">
+                        {sk}
+                      </th>
+                    ))}
+                  <th className="py-2 px-3 font-medium text-right">
+                    {chart.chart_type === "stacked_bar" ? "Total" : "Value"}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E7EC]">
                 {chart.series.map((pt, i) => (
                   <tr key={pt.label} className={i % 2 === 1 ? "bg-[#F7F8FA]/40" : ""}>
                     <td className="py-2 px-3">{pt.label}</td>
+                    {chart.chart_type === "stacked_bar" &&
+                      (chart.series_keys ?? []).map((sk) => (
+                        <td key={sk} className="py-2 px-3 text-right tabular-nums text-[#667085]">
+                          {(pt.breakdown?.[sk] ?? 0).toLocaleString()}
+                        </td>
+                      ))}
                     <td className="py-2 px-3 text-right tabular-nums font-medium">
                       {pt.value.toLocaleString()}
                     </td>
@@ -125,6 +140,8 @@ export function ChartCard({ chart, editable = true, onChangeType, onRemove }: Ch
             </table>
           )}
         </div>
+      ) : chart.chart_type === "stacked_bar" ? (
+        <StackedBarVisualization chart={chart} />
       ) : chart.chart_type === "pie" || chart.chart_type === "donut" ? (
         <DonutVisualization chart={chart} />
       ) : chart.chart_type === "line" ||
@@ -186,6 +203,96 @@ export function ChartCard({ chart, editable = true, onChangeType, onRemove }: Ch
         </div>
       )}
     </article>
+  );
+}
+
+function StackedBarVisualization({ chart }: { chart: ChartResult }) {
+  const [hoveredSegment, setHoveredSegment] = useState<{
+    label: string;
+    series: string;
+    value: number;
+  } | null>(null);
+  const seriesKeys =
+    chart.series_keys && chart.series_keys.length > 0
+      ? chart.series_keys
+      : Array.from(
+          new Set(chart.series.flatMap((pt) => Object.keys(pt.breakdown ?? {})))
+        );
+  const maxTotal = Math.max(...chart.series.map((p) => p.value), 1);
+
+  if (seriesKeys.length === 0) {
+    return <BarVisualization chart={chart} />;
+  }
+
+  return (
+    <div className="space-y-3" role="img" aria-label={chart.accessible_summary}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#667085]">
+        {seriesKeys.map((sk, idx) => (
+          <span key={sk} className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 rounded-xs shrink-0"
+              style={{ backgroundColor: PALETTE[idx % PALETTE.length] }}
+            />
+            <span className="text-[#17202A] font-medium">{sk}</span>
+          </span>
+        ))}
+      </div>
+
+      <div className="space-y-2.5">
+        {chart.series.map((pt) => {
+          const rowTotal = Math.max(0, pt.value);
+          return (
+            <div key={pt.label} className="space-y-1">
+              <div className="flex items-center justify-between text-xs gap-2">
+                <span className="text-[#17202A] font-medium truncate">{pt.label}</span>
+                <span className="tabular-nums text-[#17202A] font-semibold shrink-0">
+                  {rowTotal.toLocaleString()}
+                </span>
+              </div>
+              <div className="h-3 w-full rounded-full bg-[#F7F8FA] border border-[#E4E7EC]/60 overflow-hidden flex">
+                {seriesKeys.map((sk, idx) => {
+                  const segVal = Math.max(0, pt.breakdown?.[sk] ?? 0);
+                  if (segVal <= 0) return null;
+                  const widthPct = (segVal / maxTotal) * 100;
+                  return (
+                    <div
+                      key={sk}
+                      className="h-full transition-opacity cursor-pointer"
+                      style={{
+                        width: `${widthPct}%`,
+                        backgroundColor: PALETTE[idx % PALETTE.length],
+                        opacity:
+                          hoveredSegment &&
+                          (hoveredSegment.label !== pt.label || hoveredSegment.series !== sk)
+                            ? 0.55
+                            : 1,
+                      }}
+                      title={`${pt.label} • ${sk}: ${segVal.toLocaleString()}`}
+                      onMouseEnter={() =>
+                        setHoveredSegment({ label: pt.label, series: sk, value: segVal })
+                      }
+                      onMouseLeave={() => setHoveredSegment(null)}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {hoveredSegment && (
+        <div className="inline-flex items-center gap-2 rounded-[6px] border border-[#E4E7EC] bg-[#F7F8FA] px-2.5 py-1 text-[11px] tabular-nums">
+          <span className="font-medium text-[#17202A]">
+            {hoveredSegment.label} — {hoveredSegment.series}:
+          </span>
+          <span className="font-semibold text-[#315EFB]">
+            {hoveredSegment.value.toLocaleString()}
+          </span>
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -24,6 +24,7 @@ from app.services.projects import get_owned_project_or_404
 
 _INVALID_SHEET_CHARS = re.compile(r"[:\\/?*\[\]]+")
 _EXCEL_MAX_ROWS_PER_SHEET = 1_048_575
+_TEXT_COMPATIBLE_TYPES = {"string", "status", "identifier"}
 
 
 def sanitize_sheet_name(raw_name: str, used_names: set[str]) -> str:
@@ -42,7 +43,7 @@ def sanitize_sheet_name(raw_name: str, used_names: set[str]) -> str:
 
 def _load_and_validate_datasets(
     db: Session, *, project_id: str, dataset_ids: list[str]
-) -> tuple[list[Dataset], list[str], list[str]]:
+) -> tuple[list[Dataset], list[str], list[str], set[str]]:
     datasets: list[Dataset] = []
     for ds_id in dataset_ids:
         ds = db.get(Dataset, ds_id)
@@ -58,6 +59,9 @@ def _load_and_validate_datasets(
         warnings.append("Some selected datasets do not have confirmed schema mappings yet.")
 
     canonical_sets = [{m.canonical_field for m in ds.mappings} for ds in datasets]
+    base_types = {m.canonical_field: m.data_type for m in datasets[0].mappings}
+    widened_text_cols: set[str] = set()
+
     if len(datasets) > 1:
         first_set = canonical_sets[0]
         for ds, other_set in zip(datasets[1:], canonical_sets[1:], strict=True):
@@ -70,18 +74,49 @@ def _load_and_validate_datasets(
                         "before exporting together."
                     ),
                 )
+            other_types = {m.canonical_field: m.data_type for m in ds.mappings}
+            for col, dt1 in base_types.items():
+                dt2 = other_types.get(col)
+                if dt2 == dt1 or dt2 is None:
+                    continue
+                if {dt1, dt2} <= _TEXT_COMPATIBLE_TYPES:
+                    if col not in widened_text_cols:
+                        widened_text_cols.add(col)
+                        warnings.append(
+                            f"Column '{col}' mixes text subtypes ('{dt1}' and '{dt2}') and will be "
+                            "exported as normalized string."
+                        )
+                    continue
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=(
+                        f"Incompatible schemas: column '{col}' has data type '{dt1}' in "
+                        f"'{datasets[0].name}' and '{dt2}' in '{ds.name}'. Align field types "
+                        "in Extraction Review before exporting together."
+                    ),
+                )
 
     ordered_cols = [m.canonical_field for m in datasets[0].mappings]
-    return datasets, ordered_cols, warnings
+    return datasets, ordered_cols, warnings, widened_text_cols
 
 
 def _collect_export_rows(
     datasets: list[Dataset],
+    *,
+    widened_text_cols: set[str] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     active_rows: list[dict[str, Any]] = []
     excluded_rows: list[dict[str, Any]] = []
+    coerce_cols = widened_text_cols or set()
     for ds in datasets:
-        for row in ds.normalized_rows_json:
+        for raw_row in ds.normalized_rows_json:
+            if coerce_cols:
+                row = dict(raw_row)
+                for col in coerce_cols:
+                    if row.get(col) is not None:
+                        row[col] = str(row[col])
+            else:
+                row = raw_row
             if row.get("_excluded", False):
                 excluded_rows.append(row)
             else:
@@ -93,10 +128,12 @@ def preview_excel_export(
     db: Session, *, project_id: str, owner_id: str, req: ExcelExportRequest
 ) -> ExcelExportPreviewOut:
     get_owned_project_or_404(db, project_id=project_id, owner_id=owner_id)
-    datasets, ordered_cols, warnings = _load_and_validate_datasets(
+    datasets, ordered_cols, warnings, widened_text_cols = _load_and_validate_datasets(
         db, project_id=project_id, dataset_ids=req.dataset_ids
     )
-    active_rows, excluded_rows = _collect_export_rows(datasets)
+    active_rows, excluded_rows = _collect_export_rows(
+        datasets, widened_text_cols=widened_text_cols
+    )
 
     used_names: set[str] = {"Master", "Data Dictionary", "Processing Notes"}
     sheets = [
@@ -131,7 +168,7 @@ def preview_excel_export(
     sheets.append(
         SheetPreviewItem(
             sheet_name="Data Dictionary",
-            row_count=len(ordered_cols),
+            row_count=sum(len(ds.mappings) for ds in datasets),
             description="Canonical field names, data types, and source columns.",
         )
     )
@@ -181,10 +218,12 @@ def generate_excel_export(
     settings: Settings,
 ) -> ExportRecordOut:
     project: Project = get_owned_project_or_404(db, project_id=project_id, owner_id=owner_id)
-    datasets, ordered_cols, _ = _load_and_validate_datasets(
+    datasets, ordered_cols, _, widened_text_cols = _load_and_validate_datasets(
         db, project_id=project_id, dataset_ids=req.dataset_ids
     )
-    active_rows, excluded_rows = _collect_export_rows(datasets)
+    active_rows, excluded_rows = _collect_export_rows(
+        datasets, widened_text_cols=widened_text_cols
+    )
 
     if len(active_rows) > _EXCEL_MAX_ROWS_PER_SHEET:
         raise HTTPException(
@@ -234,15 +273,25 @@ def generate_excel_export(
                     + [row.get("_sheet_name", ""), row.get("_row_index", "")]
                 )
 
-    # 3. Data Dictionary
+    # 3. Data Dictionary (include mappings across all selected datasets)
     ws_dict = wb.create_sheet("Data Dictionary")
-    ws_dict.append(["Canonical Field", "Source Field", "Data Type", "Overridden", "Rationale"])
+    ws_dict.append(
+        ["Dataset", "Canonical Field", "Source Field", "Data Type", "Overridden", "Rationale"]
+    )
     for cell in ws_dict[1]:
         cell.font = bold_font
-    for m in datasets[0].mappings:
-        ws_dict.append(
-            [m.canonical_field, m.source_field, m.data_type, str(m.user_overridden), m.rationale]
-        )
+    for ds in datasets:
+        for m in ds.mappings:
+            ws_dict.append(
+                [
+                    ds.name,
+                    m.canonical_field,
+                    m.source_field,
+                    m.data_type,
+                    str(m.user_overridden),
+                    m.rationale,
+                ]
+            )
 
     # 4. Processing Notes
     ws_notes = wb.create_sheet("Processing Notes")

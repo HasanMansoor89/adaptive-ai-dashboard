@@ -75,8 +75,30 @@ export function ReportsExportsPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const effectiveIds = selectedIds.length > 0 ? selectedIds : datasets.slice(0, 1).map((d) => d.id);
-  const availableFields = selectedDataset?.mappings.map((m) => m.canonical_field) ?? [];
+  const datasetIdSet = new Set(datasets.map((d) => d.id));
+  const validSelectedIds = selectedIds.filter((id) => datasetIdSet.has(id));
+  const effectiveIds =
+    validSelectedIds.length > 0 ? validSelectedIds : datasets.slice(0, 1).map((d) => d.id);
+
+  const selectedExportDatasets = datasets.filter((d) => effectiveIds.includes(d.id));
+  const resolvedFieldLists = selectedExportDatasets.map((ds) => {
+    const srcMappings =
+      ds.mappings && ds.mappings.length > 0
+        ? ds.mappings
+        : selectedDataset?.id === ds.id
+          ? selectedDataset.mappings
+          : [];
+    return srcMappings.map((m) => m.canonical_field);
+  });
+  const availableFields =
+    resolvedFieldLists.length === 0
+      ? []
+      : resolvedFieldLists.length === 1
+        ? resolvedFieldLists[0]
+        : resolvedFieldLists[0].filter((f) =>
+            resolvedFieldLists.slice(1).every((other) => other.includes(f))
+          );
+  const effectiveSegmentBy = availableFields.includes(segmentBy) ? segmentBy : "";
 
   async function handlePreviewExcel() {
     if (effectiveIds.length === 0) return;
@@ -85,7 +107,7 @@ export function ReportsExportsPanel({
     try {
       const res = await api.previewExcelExport(projectId, {
         dataset_ids: effectiveIds,
-        segment_by: segmentBy || null,
+        segment_by: effectiveSegmentBy || null,
       });
       setPreview(res);
     } catch (err) {
@@ -102,7 +124,7 @@ export function ReportsExportsPanel({
     try {
       const created = await api.createExcelExport(projectId, {
         dataset_ids: effectiveIds,
-        segment_by: segmentBy || null,
+        segment_by: effectiveSegmentBy || null,
       });
       onExportCreated(created);
     } catch (err) {
@@ -133,9 +155,12 @@ export function ReportsExportsPanel({
 
   function toggleDataset(id: string) {
     setPreview(null);
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+    setSelectedIds((prev) => {
+      const cleanPrev = prev.filter((item) => datasetIdSet.has(item));
+      return cleanPrev.includes(id)
+        ? cleanPrev.filter((item) => item !== id)
+        : [...cleanPrev, id];
+    });
   }
 
   function toggleSection(section: ReportSection) {
@@ -204,7 +229,7 @@ export function ReportsExportsPanel({
                 </label>
                 <select
                   id="export-segment-by"
-                  value={segmentBy}
+                  value={effectiveSegmentBy}
                   onChange={(e) => {
                     setPreview(null);
                     setSegmentBy(e.target.value);
@@ -407,6 +432,28 @@ export function ReportsExportsPanel({
                           </li>
                         ))}
                       </ul>
+                    </div>
+                  )}
+                  {sections.includes("data_notes") && (
+                    <div className="space-y-1">
+                      <p className="font-semibold text-[#17202A]">
+                        Data Quality &amp; Freshness Notes
+                      </p>
+                      <p className="text-[#667085] tabular-nums">
+                        Dashboard updated: {formatUtcToLocal(dashboard.updated_at)}
+                      </p>
+                      {dashboard.warnings.length > 0 ? (
+                        <ul className="space-y-0.5 text-[#B7791F]">
+                          {dashboard.warnings.map((w, idx) => (
+                            <li key={idx}>! {w}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-[#16845B]">
+                          All {dashboard.dataset_ids.length} source dataset(s) validated and
+                          confirmed.
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>

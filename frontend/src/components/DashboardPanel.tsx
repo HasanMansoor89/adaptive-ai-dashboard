@@ -28,8 +28,11 @@ interface DashboardPanelProps {
   datasets: DatasetSummary[];
   dashboard: DashboardView | null;
   onDashboardChanged: (dash: DashboardView) => void;
+  onDashboardFiltered: (dash: DashboardView) => void;
   onOpenPresentation: () => void;
 }
+
+const ALL_DATASETS_VALUE = "__all__";
 
 const DOMAIN_LABELS: Record<DomainName, string> = {
   software_pm: "Software / IT Project Management",
@@ -50,15 +53,30 @@ export function DashboardPanel({
   datasets,
   dashboard,
   onDashboardChanged,
+  onDashboardFiltered,
   onOpenPresentation,
 }: DashboardPanelProps) {
-  const [selectedDatasetId, setSelectedDatasetId] = useState<string>(datasets[0]?.id ?? "");
+  const [selectedDatasetId, setSelectedDatasetId] = useState<string>(() => {
+    if (dashboard && dashboard.dataset_ids.length > 1) return ALL_DATASETS_VALUE;
+    return dashboard?.dataset_ids[0] ?? datasets[0]?.id ?? "";
+  });
   const [domainOverride, setDomainOverride] = useState<DomainName | "">("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedKpiId, setExpandedKpiId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
+
+  const effectiveDatasetId =
+    selectedDatasetId === ALL_DATASETS_VALUE && datasets.length > 1
+      ? ALL_DATASETS_VALUE
+      : datasets.some((d) => d.id === selectedDatasetId)
+        ? selectedDatasetId
+        : dashboard && dashboard.dataset_ids.length > 1 && datasets.length > 1
+          ? ALL_DATASETS_VALUE
+          : (datasets.find((d) => dashboard?.dataset_ids.includes(d.id))?.id ??
+            datasets[0]?.id ??
+            "");
 
   if (datasets.length === 0) {
     return (
@@ -72,12 +90,13 @@ export function DashboardPanel({
     );
   }
 
-  async function handleGenerate(override?: DomainName) {
+  async function handleGenerate(override?: DomainName, datasetChoice?: string) {
+    const chosen = datasetChoice ?? effectiveDatasetId;
     setBusy(true);
     setError(null);
     try {
       const next = await api.generateDashboard(projectId, {
-        dataset_id: selectedDatasetId || datasets[0]?.id,
+        dataset_id: chosen === ALL_DATASETS_VALUE ? undefined : chosen || undefined,
         domain_override: override ?? (domainOverride || undefined),
       });
       onDashboardChanged(next);
@@ -94,7 +113,7 @@ export function DashboardPanel({
     setError(null);
     try {
       const updated = await api.queryDashboard(dashboard.id, nextQuery);
-      onDashboardChanged(updated);
+      onDashboardFiltered(updated);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to filter dashboard.");
     } finally {
@@ -170,10 +189,15 @@ export function DashboardPanel({
             </label>
             <select
               id="dash-dataset"
-              value={selectedDatasetId || datasets[0]?.id}
+              value={effectiveDatasetId}
               onChange={(e) => setSelectedDatasetId(e.target.value)}
               className="w-full rounded-[8px] border border-[#E4E7EC] px-3 py-2 text-sm bg-white"
             >
+              {datasets.length > 1 && (
+                <option value={ALL_DATASETS_VALUE}>
+                  All eligible datasets ({datasets.length})
+                </option>
+              )}
               {datasets.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name} ({d.row_count} rows)
@@ -290,6 +314,28 @@ export function DashboardPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Source dataset for dashboard"
+            value={effectiveDatasetId}
+            disabled={busy}
+            onChange={(e) => {
+              const nextDs = e.target.value;
+              setSelectedDatasetId(nextDs);
+              void handleGenerate(undefined, nextDs);
+            }}
+            className="max-w-[220px] rounded-[8px] border border-[#E4E7EC] px-3 py-1.5 text-xs bg-white"
+          >
+            {datasets.length > 1 && (
+              <option value={ALL_DATASETS_VALUE}>
+                All eligible datasets ({datasets.length})
+              </option>
+            )}
+            {datasets.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name} ({d.row_count} rows)
+              </option>
+            ))}
+          </select>
           <select
             aria-label="Override dashboard domain"
             value={dashboard.domain}

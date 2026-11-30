@@ -121,14 +121,41 @@ def generate_pdf_report(
             )
             pdf.set_font("Helvetica", "", 9)
             pdf.multi_cell(0, 5, _ascii_safe(chart.accessible_summary))
-            for pt in chart.series[:8]:
-                pdf.cell(
-                    0,
-                    5,
-                    _ascii_safe(f"    * {pt.label}: {pt.value:g}"),
-                    new_x="LMARGIN",
-                    new_y="NEXT",
-                )
+            if chart.chart_type == "table" and chart.table_columns:
+                cols = chart.table_columns[:8]
+                col_w = max(18.0, pdf.epw / len(cols))
+                max_chars = max(8, int(col_w / 2.2))
+
+                def _fit_cell(raw: object, limit: int = max_chars) -> str:
+                    txt = "-" if raw is None or raw == "" else str(raw)
+                    safe = _ascii_safe(txt)
+                    return safe if len(safe) <= limit else f"{safe[: max(1, limit - 3)]}..."
+
+                pdf.set_font("Helvetica", "B", 8)
+                pdf.set_fill_color(247, 248, 250)
+                for col in cols:
+                    pdf.cell(col_w, 5.5, _fit_cell(col), border=1, fill=True)
+                pdf.ln()
+
+                pdf.set_font("Helvetica", "", 8)
+                for row in chart.table_rows[:20]:
+                    for col in cols:
+                        pdf.cell(col_w, 5, _fit_cell(row.get(col)), border=1)
+                    pdf.ln()
+            else:
+                for pt in chart.series[:8]:
+                    if chart.chart_type == "stacked_bar" and pt.breakdown:
+                        parts = ", ".join(f"{k}={v:g}" for k, v in pt.breakdown.items())
+                        line = f"    * {pt.label}: {pt.value:g} ({parts})"
+                    else:
+                        line = f"    * {pt.label}: {pt.value:g}"
+                    pdf.cell(
+                        0,
+                        5,
+                        _ascii_safe(line),
+                        new_x="LMARGIN",
+                        new_y="NEXT",
+                    )
             pdf.ln(2)
 
     if "data_notes" in req.sections:

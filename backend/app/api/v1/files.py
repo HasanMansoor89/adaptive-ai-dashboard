@@ -27,7 +27,7 @@ router = APIRouter(tags=["files"])
 )
 async def upload_files_endpoint(
     project_id: str,
-    files: list[UploadFile] = File(...),
+    files: list[UploadFile] = File(default_factory=list),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     storage: StorageAdapter = Depends(get_storage),

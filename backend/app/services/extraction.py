@@ -11,6 +11,7 @@ import openpyxl
 import pdfplumber
 import xlrd
 
+from app.core.config import get_settings
 from app.infra.ai import AllowedFieldType
 from app.infra.vision import (
     UnconfiguredVisionAdapter,
@@ -280,13 +281,33 @@ def parse_pdf_bytes(
     content: bytes,
     filename: str,
     vision_adapter: VisionExtractionAdapter | None = None,
+    *,
+    max_pdf_pages: int | None = None,
 ) -> list[ExtractedSheet]:
     """Extract tables deterministically from digital PDFs; fall back to vision OCR if configured."""
     sheets: list[ExtractedSheet] = []
     has_selectable_text = False
+    raw_limit = max_pdf_pages if max_pdf_pages is not None else get_settings().max_pdf_pages
+    page_limit = max(1, raw_limit)
 
     with pdfplumber.open(io.BytesIO(content)) as pdf:
-        for page_num, page in enumerate(pdf.pages, start=1):
+        total_pages = len(pdf.pages)
+        exceeded_page_limit = total_pages > page_limit
+        truncation_warning: dict[str, Any] | None = (
+            {
+                "row_index": None,
+                "column_name": None,
+                "description": (
+                    f"PDF contains {total_pages} pages, exceeding Settings.max_pdf_pages "
+                    f"({page_limit}); extraction processed only the first {page_limit} pages."
+                ),
+            }
+            if exceeded_page_limit
+            else None
+        )
+        pages_to_scan = pdf.pages[:page_limit]
+
+        for page_num, page in enumerate(pages_to_scan, start=1):
             if (page.extract_text() or "").strip():
                 has_selectable_text = True
 
@@ -340,7 +361,7 @@ def parse_pdf_bytes(
                 raise ValueError(
                     "No structured tables found in PDF. Verify the PDF contains tabular data."
                 )
-            for page_num, page in enumerate(pdf.pages[:5], start=1):
+            for page_num, page in enumerate(pages_to_scan, start=1):
                 img_buf = io.BytesIO()
                 page.to_image(resolution=150).original.save(img_buf, format="PNG")
                 vision_out = adapter.extract_tables_from_image(
@@ -366,6 +387,10 @@ def parse_pdf_bytes(
                             low_confidence=proposal.confidence < 0.8 or bool(warnings),
                         )
                     )
+
+        if truncation_warning is not None and sheets:
+            sheets[0].extra_warnings.append(truncation_warning)
+            sheets[0].low_confidence = True
 
     if not sheets:
         raise ValueError("No extractable tables found in PDF.")
