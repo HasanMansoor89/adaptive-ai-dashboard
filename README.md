@@ -103,7 +103,7 @@ adaptive-ai-spec-files/
 │   │   ├── services/              # auth, projects, files, extraction, data_quality, datasets,
 │   │   │                          # analytics, dashboard, exports, reports, email, audit
 │   │   └── api/v1/                # Versioned REST endpoints under /api/v1
-│   └── tests/                     # Pytest suite (23 tests)
+│   └── tests/                     # Pytest suite (29 tests)
 └── frontend/
     └── src/
         ├── app/                   # Next.js App Router (/login, /reset-password, /, /projects/[projectId])
@@ -151,4 +151,4 @@ npm run lint
 npm run build
 ```
 
-Latest verified test baseline: **20 backend tests passed**, `ruff` clean, `mypy` clean (`49` source files), frontend `tsc`, `eslint`, and `next build` all passing.
+Latest verified test baseline: **29 backend tests passed**, `ruff` clean, `mypy` clean (`50` source files), frontend `tsc`, `eslint`, and `next build` all passing.

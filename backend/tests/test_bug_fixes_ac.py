@@ -5,14 +5,16 @@ from unittest.mock import patch
 
 import openpyxl
 import pdfplumber
+import pytest
 import redis
 from fastapi.testclient import TestClient
 from fpdf import FPDF
 from PIL import Image
+from pydantic import ValidationError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.deps import get_storage
-from app.core.config import Settings, get_settings
+from app.core.config import DEV_DEFAULT_SECRET_KEY, Settings, get_settings
 from app.infra.db import create_db_engine, get_db, init_db
 from app.infra.queue import RedisJobQueueAdapter
 from app.infra.storage import LocalPrivateStorageAdapter
@@ -362,3 +364,44 @@ def test_multi_dataset_excel_type_checks_data_dictionary_and_pdf_table_rows(
         extracted_pdf_text = "\n".join(page.extract_text() or "" for page in pdf.pages)
     assert "Alice" in extracted_pdf_text
     assert "100" in extracted_pdf_text
+
+
+def test_production_config_guards_reject_insecure_defaults() -> None:
+    # Development/test allow defaults
+    dev_settings = Settings(_env_file=None, app_env="development")
+    assert dev_settings.is_production is False
+
+    # Production rejects default/placeholder/short secret_key
+    with pytest.raises(ValidationError, match="SECRET_KEY"):
+        Settings(_env_file=None, app_env="production", cookie_secure=True)
+
+    with pytest.raises(ValidationError, match="SECRET_KEY"):
+        Settings(
+            _env_file=None,
+            app_env="production",
+            secret_key=DEV_DEFAULT_SECRET_KEY,
+            cookie_secure=True,
+        )
+
+    with pytest.raises(ValidationError, match="SECRET_KEY"):
+        Settings(_env_file=None, app_env="production", secret_key="too-short", cookie_secure=True)
+
+    # Production rejects cookie_secure=False
+    strong_secret = "prod-secret-value-at-least-32-chars-long"
+    with pytest.raises(ValidationError, match="COOKIE_SECURE"):
+        Settings(
+            _env_file=None,
+            app_env="production",
+            secret_key=strong_secret,
+            cookie_secure=False,
+        )
+
+    # Valid production config succeeds
+    prod_settings = Settings(
+        _env_file=None,
+        app_env="production",
+        secret_key=strong_secret,
+        cookie_secure=True,
+    )
+    assert prod_settings.is_production is True
+    assert prod_settings.cookie_secure is True

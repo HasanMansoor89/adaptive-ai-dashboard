@@ -205,6 +205,17 @@ function ExtractionReviewBody({
     clearDraft();
   }
 
+  function handleDatasetButtonClick(datasetId: string) {
+    setRowSearch("");
+    setWarningsOnly(false);
+    setEditingCell(null);
+    setHighlightedIssueId(null);
+    setRowLimit(PAGE_SIZE);
+    setCanonicalDrafts({});
+    setActionError(null);
+    onSelectDataset(datasetId);
+  }
+
   return (
     <div className="space-y-4">
       <div className="surface-card px-4 py-3 flex flex-col gap-3">
@@ -216,7 +227,7 @@ function ExtractionReviewBody({
                 <button
                   key={ds.id}
                   type="button"
-                  onClick={() => onSelectDataset(ds.id)}
+                  onClick={() => handleDatasetButtonClick(ds.id)}
                   className={`inline-flex items-center gap-2 rounded-[8px] border px-3 py-1.5 text-xs font-medium transition-colors ${
                     active
                       ? "border-[#315EFB] bg-[#315EFB]/10 text-[#315EFB]"

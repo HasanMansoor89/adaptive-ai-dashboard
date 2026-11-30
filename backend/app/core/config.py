@@ -1,8 +1,16 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEV_DEFAULT_SECRET_KEY = "dev-only-insecure-secret-change-before-production"
+_INSECURE_PLACEHOLDER_SECRETS = {
+    DEV_DEFAULT_SECRET_KEY,
+    "replace-with-a-long-random-secret-in-production",
+}
+_NON_PROD_ENVS = {"development", "dev", "test", "testing", "local"}
 
 
 class Settings(BaseSettings):
@@ -19,7 +27,7 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
 
     # Security
-    secret_key: str = "dev-only-insecure-secret-change-before-production"
+    secret_key: str = DEV_DEFAULT_SECRET_KEY
     token_encryption_key: str = ""
     session_ttl_seconds: int = 60 * 60 * 24 * 7  # 7 days
     signed_url_ttl_seconds: int = 300  # 5 minutes
@@ -53,6 +61,34 @@ class Settings(BaseSettings):
     smtp_from_email: str = ""
     smtp_use_tls: bool = True
     password_reset_ttl_seconds: int = 900  # 15 minutes
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.strip().lower() not in _NON_PROD_ENVS
+
+    def assert_production_security(self) -> None:
+        """Fail fast on insecure secret or cookie defaults outside dev/test environments."""
+        if not self.is_production:
+            return
+        cleaned_secret = self.secret_key.strip()
+        if (
+            not cleaned_secret
+            or cleaned_secret in _INSECURE_PLACEHOLDER_SECRETS
+            or len(cleaned_secret) < 32
+        ):
+            raise ValueError(
+                "Production configuration error: set a unique SECRET_KEY of at least 32 characters."
+            )
+        if not self.cookie_secure:
+            raise ValueError(
+                "Production configuration error: "
+                "COOKIE_SECURE must be True outside development/test."
+            )
+
+    @model_validator(mode="after")
+    def _validate_model_security(self) -> Self:
+        self.assert_production_security()
+        return self
 
     @property
     def gmail_oauth_configured(self) -> bool:

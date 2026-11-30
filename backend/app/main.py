@@ -18,6 +18,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     active_settings = settings or get_settings()
+    active_settings.assert_production_security()
     application = FastAPI(
         title=active_settings.app_name,
         version="0.1.0",
