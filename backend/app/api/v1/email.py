@@ -1,6 +1,8 @@
+import logging
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Query, status
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
@@ -30,6 +32,17 @@ from app.services.email import (
 )
 
 router = APIRouter(tags=["email"])
+logger = logging.getLogger("aad.email")
+
+
+def _gmail_callback_redirect(
+    frontend_url: str, *, error_code: str | None = None
+) -> RedirectResponse:
+    params = {"gmail_error": error_code} if error_code else {"gmail_connected": "1"}
+    return RedirectResponse(
+        url=f"{frontend_url}/?{urlencode(params)}",
+        status_code=status.HTTP_302_FOUND,
+    )
 
 
 @router.get("/integrations/gmail/status", response_model=GmailIntegrationStatusOut)
@@ -61,14 +74,54 @@ def gmail_callback_endpoint(
     provider: EmailProviderAdapter = Depends(get_email_provider),
 ) -> RedirectResponse:
     base_redirect = settings.frontend_url.rstrip("/")
-    if error or not code or not state:
-        qs = urlencode({"gmail_error": error or "missing_code_or_state"})
-        return RedirectResponse(url=f"{base_redirect}/?{qs}", status_code=status.HTTP_302_FOUND)
+    if error:
+        error_code = (
+            "access_denied"
+            if error == "access_denied"
+            else "provider_unavailable"
+            if error in {"server_error", "temporarily_unavailable"}
+            else "authorization_failed"
+        )
+        return _gmail_callback_redirect(base_redirect, error_code=error_code)
+    if not code or not state:
+        return _gmail_callback_redirect(base_redirect, error_code="missing_parameters")
 
-    complete_gmail_oauth_callback(db, code=code, state=state, settings=settings, provider=provider)
-    return RedirectResponse(
-        url=f"{base_redirect}/?gmail_connected=1", status_code=status.HTTP_302_FOUND
-    )
+    try:
+        complete_gmail_oauth_callback(
+            db, code=code, state=state, settings=settings, provider=provider
+        )
+    except HTTPException as exc:
+        db.rollback()
+        if exc.status_code == status.HTTP_503_SERVICE_UNAVAILABLE:
+            error_code = "oauth_not_configured"
+        elif exc.status_code == status.HTTP_400_BAD_REQUEST:
+            error_code = "invalid_state"
+        else:
+            error_code = "authorization_failed"
+        logger.warning("Gmail OAuth callback rejected (%s).", error_code)
+        return _gmail_callback_redirect(base_redirect, error_code=error_code)
+    except httpx.HTTPStatusError as exc:
+        db.rollback()
+        error_code = (
+            "authorization_failed"
+            if 400 <= exc.response.status_code < 500
+            else "provider_unavailable"
+        )
+        logger.warning(
+            "Gmail OAuth provider returned HTTP %d during callback.",
+            exc.response.status_code,
+        )
+        return _gmail_callback_redirect(base_redirect, error_code=error_code)
+    except httpx.HTTPError as exc:
+        db.rollback()
+        logger.warning("Gmail OAuth callback transport failure (%s).", type(exc).__name__)
+        return _gmail_callback_redirect(base_redirect, error_code="provider_unavailable")
+    except Exception as exc:
+        db.rollback()
+        logger.error("Gmail OAuth callback failed (%s).", type(exc).__name__)
+        return _gmail_callback_redirect(base_redirect, error_code="callback_failed")
+
+    return _gmail_callback_redirect(base_redirect)
 
 
 @router.delete("/integrations/gmail", status_code=status.HTTP_204_NO_CONTENT)

@@ -18,6 +18,16 @@ const CONTEXT_LABELS: Record<ReportingContext, string> = {
   general: "General",
 };
 
+const GMAIL_CALLBACK_ERRORS: Record<string, string> = {
+  access_denied: "Gmail access was not granted.",
+  missing_parameters: "The Gmail connection response was incomplete. Please try again.",
+  invalid_state: "The Gmail connection expired. Please start the connection again.",
+  authorization_failed: "Google could not authorize the Gmail connection. Please try again.",
+  provider_unavailable: "Google sign-in is temporarily unavailable. Please try again later.",
+  oauth_not_configured: "Gmail integration is not configured. Contact your administrator.",
+  callback_failed: "Gmail could not be connected. Please try again.",
+};
+
 export default function WorkspacePage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -42,6 +52,30 @@ export default function WorkspacePage() {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4500);
   }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const connected = url.searchParams.get("gmail_connected");
+    const error = url.searchParams.get("gmail_error");
+    if (connected !== "1" && error === null) return;
+
+    const tone = connected === "1" ? "success" : "error";
+    const message =
+      connected === "1"
+        ? "Gmail connected successfully."
+        : (GMAIL_CALLBACK_ERRORS[error ?? ""] ??
+          "Gmail could not be connected. Please try again.");
+    const toastTimer = window.setTimeout(() => pushToast(tone, message), 0);
+
+    url.searchParams.delete("gmail_connected");
+    url.searchParams.delete("gmail_error");
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`
+    );
+    return () => window.clearTimeout(toastTimer);
+  }, [pushToast]);
 
   useEffect(() => {
     let active = true;

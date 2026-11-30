@@ -2,6 +2,7 @@ import re
 from datetime import UTC
 from uuid import uuid4
 
+import httpx
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,7 +15,13 @@ from app.core.security import (
     utc_now,
     verify_signed_token,
 )
-from app.infra.email import GMAIL_SCOPES, EmailAttachment, EmailProviderAdapter
+from app.infra.email import (
+    GMAIL_SCOPES,
+    EmailAttachment,
+    EmailProviderAdapter,
+    EmailProviderUnavailable,
+    EmailReauthorizationRequired,
+)
 from app.infra.storage import StorageAdapter
 from app.models.entities import EmailDelivery, ExportRecord, OAuthConnection
 from app.schemas.email import (
@@ -404,12 +411,35 @@ def confirm_and_send_email(
             if conn.expires_at.tzinfo is None
             else conn.expires_at
         )
-        if exp <= utc_now() and conn.refresh_token_encrypted:
+        if exp <= utc_now():
+            if not conn.refresh_token_encrypted:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Gmail authorization expired. Reconnect your Gmail account.",
+                )
             refresh_token = decrypt_secret(conn.refresh_token_encrypted, enc_secret)
-            if refresh_token:
+            if not refresh_token:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Gmail authorization expired. Reconnect your Gmail account.",
+                )
+            try:
                 access_token, new_exp = provider.refresh_access_token(refresh_token=refresh_token)
-                conn.access_token_encrypted = encrypt_secret(access_token, enc_secret)
-                conn.expires_at = new_exp
+            except EmailReauthorizationRequired as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail=(
+                        "Gmail authorization was revoked or expired. "
+                        "Reconnect your Gmail account."
+                    ),
+                ) from exc
+            except (EmailProviderUnavailable, httpx.HTTPError) as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Gmail is temporarily unavailable. Try sending again later.",
+                ) from exc
+            conn.access_token_encrypted = encrypt_secret(access_token, enc_secret)
+            conn.expires_at = new_exp
 
     delivery.connected_email = conn.connected_email
     delivery.recipients_json = recipients

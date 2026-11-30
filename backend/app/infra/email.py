@@ -38,6 +38,18 @@ class EmailSendResult:
     error_message: str | None = None
 
 
+class EmailProviderError(Exception):
+    """Base error for failures returned by an email provider."""
+
+
+class EmailReauthorizationRequired(EmailProviderError):
+    """Raised when a stored refresh token is no longer authorized."""
+
+
+class EmailProviderUnavailable(EmailProviderError):
+    """Raised when a provider request fails for a retryable or malformed response."""
+
+
 class EmailProviderAdapter(Protocol):
     """Replaceable email provider boundary (Gmail first; Microsoft Graph later)."""
 
@@ -143,25 +155,46 @@ class GmailEmailProvider:
         )
 
     def refresh_access_token(self, *, refresh_token: str) -> tuple[str, datetime | None]:
-        with self._client() as client:
-            resp = client.post(
-                self._TOKEN_URL,
-                data={
-                    "client_id": self.client_id,
-                    "client_secret": self.client_secret,
-                    "refresh_token": refresh_token,
-                    "grant_type": "refresh_token",
-                },
-            )
-            resp.raise_for_status()
+        try:
+            with self._client() as client:
+                resp = client.post(
+                    self._TOKEN_URL,
+                    data={
+                        "client_id": self.client_id,
+                        "client_secret": self.client_secret,
+                        "refresh_token": refresh_token,
+                        "grant_type": "refresh_token",
+                    },
+                )
+            if resp.is_error:
+                try:
+                    body = resp.json()
+                except ValueError:
+                    body = None
+                error_code = body.get("error") if isinstance(body, dict) else None
+                if error_code == "invalid_grant":
+                    raise EmailReauthorizationRequired
+                raise EmailProviderUnavailable
+
             data = resp.json()
+            if not isinstance(data, dict):
+                raise EmailProviderUnavailable
+            access_token = data.get("access_token")
+            if not isinstance(access_token, str) or not access_token:
+                raise EmailProviderUnavailable
             expires_in = data.get("expires_in")
             expires_at = (
                 utc_now() + timedelta(seconds=int(expires_in))
                 if isinstance(expires_in, (int, float))
                 else None
             )
-            return str(data["access_token"]), expires_at
+            return access_token, expires_at
+        except EmailProviderError:
+            raise
+        except httpx.HTTPError as exc:
+            raise EmailProviderUnavailable from exc
+        except (TypeError, ValueError) as exc:
+            raise EmailProviderUnavailable from exc
 
     def revoke_token(self, *, token: str) -> None:
         with self._client() as client:
