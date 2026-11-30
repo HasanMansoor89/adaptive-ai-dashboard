@@ -4,6 +4,7 @@ import { ArrowLeft, BarChart2, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
+import { PasswordInput } from "@/components/PasswordInput";
 import { ApiError, api } from "@/lib/api";
 
 export default function ResetPasswordPage() {
@@ -104,16 +105,14 @@ function ResetPasswordContent() {
               >
                 New password
               </label>
-              <input
+              <PasswordInput
                 id="new-password"
-                type="password"
                 autoComplete="new-password"
                 required
                 minLength={8}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="At least 8 characters"
-                className="w-full rounded-[8px] border border-[#E4E7EC] px-3 py-2 text-sm bg-white"
               />
             </div>
 
@@ -124,16 +123,14 @@ function ResetPasswordContent() {
               >
                 Confirm new password
               </label>
-              <input
+              <PasswordInput
                 id="confirm-password"
-                type="password"
                 autoComplete="new-password"
                 required
                 minLength={8}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter your password"
-                className="w-full rounded-[8px] border border-[#E4E7EC] px-3 py-2 text-sm bg-white"
               />
             </div>
 

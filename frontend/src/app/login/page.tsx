@@ -4,6 +4,7 @@ import { ArrowLeft, BarChart2, KeyRound, Lock, ShieldCheck } from "lucide-react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { PasswordInput } from "@/components/PasswordInput";
 import { ApiError, api } from "@/lib/api";
 
 export default function LoginPage() {
@@ -219,16 +220,14 @@ export default function LoginPage() {
                   </button>
                 )}
               </div>
-              <input
+              <PasswordInput
                 id="password"
-                type="password"
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
                 required
                 minLength={mode === "register" ? 8 : 1}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={mode === "register" ? "At least 8 characters" : "Enter your password"}
-                className="w-full rounded-[8px] border border-[#E4E7EC] px-3 py-2 text-sm bg-white"
               />
             </div>
           )}
